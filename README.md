@@ -46,7 +46,7 @@ GitHub Actions runs the same build and checks on pull requests and pushes. Its `
 
 ## Architecture and data
 
-- Native Java `Activity`: local-only WebView, encrypted API-key dialog, HTTPS OpenAI client on a worker, Android speech intents/TTS, local request counter.
+- Native Java `Activity`: local-only WebView classroom, native question input/navigation (kept outside WebView repaint during keyboard resize), encrypted API-key dialog, HTTPS OpenAI client on a worker, Android speech intents/TTS, local request counter.
 - Classroom assets: responsive UI, handwritten text reveal and SVG stroke animation, small declarative scene language (`none`, `flow`, `cycle`, `triangle`), replay/pause/step/speed, quizzes and last-10 lesson history. Model strings are set as text nodes, never executed as HTML/SVG.
 - API key: encrypted with AES-GCM under a non-exportable Android Keystore key. It is never sent back to JavaScript. App backup and cleartext traffic are disabled. Removing the key does not delete lessons; clearing lessons does not remove the key. Uninstalling deletes local app data.
 - Questions and bounded previous-lesson context go directly to OpenAI only in Live AI mode. The app requests that responses not be stored (`store:false`); OpenAI's other retention policies still apply. Recognition audio is handled by the user's installed speech provider, not this app's OpenAI client.

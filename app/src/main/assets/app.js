@@ -32,6 +32,7 @@
     (target === 'lesson' ? $('lessonScroll') : $(target)).scrollTop = 0;
   }
   function updateConfig() {
+    document.body.classList.toggle('native-composer', Boolean(config.nativeComposer));
     if (!config.hasKey && mode === 'live') mode = 'demo';
     $('modeBadge').replaceChildren(); const dot = document.createElement('i'); $('modeBadge').append(dot, document.createTextNode(mode === 'demo' ? 'Free demo' : 'Live AI'));
     $('demoMode').classList.toggle('selected', mode === 'demo'); $('liveMode').classList.toggle('selected', mode === 'live');
@@ -39,6 +40,14 @@
     $('usage').textContent = `${config.requests} / ${config.limit}`;
     $('composerCaption').textContent = mode === 'demo' ? 'Free demo · choose a topic above, or connect Live AI.' : 'Live AI · one question, one request · device voice is separate.';
     $('question').placeholder = screen === 'lesson' ? 'Ask a follow-up question…' : 'What are you curious about?';
+    syncComposer();
+  }
+  function syncComposer() {
+    if (config.nativeComposer) native('composer', {visible:['home','lesson'].includes(screen), screen, language, busy:Boolean(request), placeholder:$('question').placeholder, caption:$('composerCaption').textContent});
+  }
+  function clearQuestion() {
+    $('question').value = '';
+    if (config.nativeComposer) native('clearQuestion');
   }
   function validLesson(value) {
     if (!value || typeof value.title !== 'string' || typeof value.summary !== 'string' || typeof value.language !== 'string' || !Array.isArray(value.steps) || value.steps.length < 1 || value.steps.length > 5 || !value.quiz || typeof value.quiz.question !== 'string' || typeof value.quiz.answer !== 'string') return false;
@@ -165,7 +174,7 @@
       else if (/photo|foto|plant|leaf|frunz/.test(normalized)) demo('photosynthesis');
       else if (/water|circuitul apei|ciclul apei|\bap[ăa]\b|cloud|ploaie|rain/.test(normalized)) demo('water');
       else { toast('Demo mode has three curated topics. Choose one, or connect your key in Settings for any question.'); return; }
-      $('question').value = ''; $('question').blur(); return;
+      clearQuestion(); $('question').blur(); return;
     }
     if (!config.hasKey) { toast('Connect an OpenAI key in Settings first.'); return; }
     request = String(Date.now()); $('loading').classList.remove('hidden'); $('sendButton').disabled = true; $('question').blur(); stopSpeech();
@@ -179,15 +188,16 @@
         if (event.data.id !== request) return;
         request = null; $('loading').classList.add('hidden'); $('sendButton').disabled = false;
         if (!validLesson(event.data.lesson)) { toast('The tutor returned an unreadable lesson. Your question is still in the box.'); return; }
-        $('question').value = ''; openLesson(event.data.lesson,'ai'); break;
+        clearQuestion(); openLesson(event.data.lesson,'ai'); break;
       case 'lessonError':
         if (event.data.id !== request) return;
         request = null; $('loading').classList.add('hidden'); $('sendButton').disabled = false; toast(event.data.message); break;
-      case 'transcript': $('question').value = symbols(String(event.data)).slice(0,1200).join(''); toast('Question captured. Review it, then tap ↑ to send.'); break;
+      case 'transcript': $('question').value = symbols(String(event.data)).slice(0,1200).join(''); if(config.nativeComposer) native('setQuestion',{text:$('question').value}); toast('Question captured. Review it, then tap ↑ to send.'); break;
       case 'speaking': speaking = Boolean(event.data); $('readButton').textContent = speaking ? '■ Stop reading' : '◖)) Read this step aloud'; break;
       case 'error': case 'notice': toast(String(event.data)); break;
       default: break;
     }
+    syncComposer();
   }
   const actions = {
     home:() => show('home'), library:() => show('library'), settings:() => { show('settings'); native('config'); },
@@ -211,7 +221,7 @@
   $('question').addEventListener('keydown',event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); submit(); } });
   $('language').value = language;
   if (!$('language').value) { language = 'auto'; $('language').value = 'auto'; }
-  $('language').addEventListener('change',() => { language = $('language').value; save('chalk.language',language); toast('Language saved for your next lesson.'); });
-  window.ChalkApp = {receive, back:() => { if (screen !== 'home') show('home'); else native('exit'); }};
+  $('language').addEventListener('change',() => { language = $('language').value; save('chalk.language',language); syncComposer(); toast('Language saved for your next lesson.'); });
+  window.ChalkApp = {receive, navigate:target => { if (['home','library','settings'].includes(target)) actions[target](); }, submitNative:text => { $('question').value = String(text).slice(0,1200); submit(); syncComposer(); }, back:() => { if (screen !== 'home') show('home'); else native('exit'); }};
   updateConfig(); native('config');
 })();

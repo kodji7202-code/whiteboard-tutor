@@ -42,6 +42,7 @@ public final class MainActivity extends Activity {
     private static final String ORIGIN = "https://appassets.androidplatform.net";
     private static final int VOICE = 100;
     private WebView web;
+    private ClassroomControls controls;
     private KeyVault vault;
     private SharedPreferences prefs;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -54,7 +55,16 @@ public final class MainActivity extends Activity {
         vault = new KeyVault(this); prefs = getSharedPreferences("usage", MODE_PRIVATE);
         web = new WebView(this); web.setBackgroundColor(Color.rgb(246,245,239));
         FrameLayout root = new FrameLayout(this); root.setBackgroundColor(Color.rgb(246,245,239));
-        root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout column = new LinearLayout(this); column.setOrientation(LinearLayout.VERTICAL);
+        column.setFocusableInTouchMode(true);
+        column.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
+        controls = new ClassroomControls(this, new ClassroomControls.Actions() {
+            @Override public void submit(String question) { callClassroom("submitNative", question); }
+            @Override public void listen(String language) { MainActivity.this.listen(language); }
+            @Override public void navigate(String screen) { callClassroom("navigate", screen); }
+        });
+        column.addView(controls, new LinearLayout.LayoutParams(-1, -2));
+        root.addView(column, new FrameLayout.LayoutParams(-1, -1));
         if (Build.VERSION.SDK_INT >= 30) configureInsets(root);
         setContentView(root, new ViewGroup.LayoutParams(-1, -1));
         WebSettings settings = web.getSettings(); settings.setJavaScriptEnabled(true); settings.setDomStorageEnabled(true);
@@ -121,6 +131,9 @@ public final class MainActivity extends Activity {
     private static boolean allowed(Uri uri) {
         return "https".equals(uri.getScheme()) && "appassets.androidplatform.net".equals(uri.getHost()) && uri.getPort() == -1 && uri.getPath() != null && uri.getPath().startsWith("/assets/");
     }
+    private void callClassroom(String method, String value) {
+        if (!destroyed && web != null) web.evaluateJavascript("window.ChalkApp && window.ChalkApp." + method + "(" + JSONObject.quote(value) + ")", null);
+    }
     private void emit(String type, Object data) {
         runOnUiThread(() -> { if (destroyed || web == null) return;
             try { String json = new JSONObject().put("type", type).put("data", data).toString(); web.evaluateJavascript("window.ChalkApp && window.ChalkApp.receive(" + json + ")", null); }
@@ -130,7 +143,7 @@ public final class MainActivity extends Activity {
     private int used() { return LocalDate.now().toString().equals(prefs.getString("day", "")) ? prefs.getInt("count", 0) : 0; }
     private void config() {
         if (web == null) return;
-        try { emit("config", new JSONObject().put("native", true).put("hasKey", !vault.read().isEmpty()).put("requests", used()).put("limit", 20).put("model", TutorClient.MODEL).put("tts", speechReady)); }
+        try { emit("config", new JSONObject().put("native", true).put("nativeComposer", true).put("hasKey", !vault.read().isEmpty()).put("requests", used()).put("limit", 20).put("model", TutorClient.MODEL).put("tts", speechReady)); }
         catch (Exception e) { emit("error", "The saved key cannot be opened. Remove it in Settings and add it again."); }
     }
     private final class Bridge {
@@ -141,6 +154,9 @@ public final class MainActivity extends Activity {
                     JSONObject message = new JSONObject(raw);
                     switch (message.getString("action")) {
                         case "config": config(); break;
+                        case "composer": controls.update(message); break;
+                        case "clearQuestion": controls.setQuestion(""); break;
+                        case "setQuestion": controls.setQuestion(message.optString("text")); break;
                         case "settings": keyDialog(); break;
                         case "ask": ask(message); break;
                         case "listen": listen(message.optString("language", "en")); break;
