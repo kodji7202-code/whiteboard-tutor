@@ -22,6 +22,7 @@ import android.webkit.WebViewClient;
 import android.webkit.WebChromeClient;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import java.io.ByteArrayInputStream;
 import java.time.LocalDate;
@@ -127,14 +128,27 @@ public final class MainActivity extends Activity {
         TextView note = new TextView(this); note.setText("Personal testing only. Your key is encrypted on this device, never bundled in the APK. Questions go directly to OpenAI. Do not share your key.\n\n20 request attempts/day on this installation; not an account spending cap. Set your own project budget in OpenAI.\n\nLeave blank to keep your current key."); layout.addView(note);
         EditText input = new EditText(this); input.setSingleLine(true); input.setHint("OpenAI API key"); input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         input.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO); layout.addView(input);
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Connect your tutor").setView(layout).setNegativeButton("Cancel", null)
+        TextView error = new TextView(this); error.setTextColor(Color.rgb(160, 45, 45)); error.setTextSize(13);
+        error.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        error.setVisibility(android.view.View.GONE); layout.addView(error);
+        ScrollView content = new ScrollView(this); content.addView(layout);
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Connect your tutor").setView(content).setNegativeButton("Cancel", null)
             .setNeutralButton("Remove key", (d, w) -> { if (busy) { emit("error", "Wait for the current lesson before removing the key."); return; } vault.clear(); config(); emit("notice", "Key removed. Demo mode is ready."); })
             .setPositiveButton("Save", null).create();
         dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             String key = input.getText().toString().trim();
-            if (!key.isEmpty() && (!key.startsWith("sk-") || key.length() < 20 || key.length() > 500)) { input.setError("Enter an OpenAI secret key beginning sk-"); return; }
-            try { if (!key.isEmpty()) vault.write(key); config(); dialog.dismiss(); emit("notice", "Settings saved. Select Live AI to ask your own questions."); }
-            catch (Exception e) { input.setError("Could not securely save this key."); }
+            if (!key.isEmpty() && (!key.startsWith("sk-") || key.length() < 20 || key.length() > 500)) {
+                error.setText("Enter an OpenAI secret key beginning sk-."); error.setVisibility(android.view.View.VISIBLE); return;
+            }
+            try {
+                if (key.isEmpty() && vault.read().isEmpty()) {
+                    error.setText("Enter your OpenAI key, or tap Cancel to keep using free demos."); error.setVisibility(android.view.View.VISIBLE); return;
+                }
+                if (!key.isEmpty()) vault.write(key);
+                config(); dialog.dismiss(); emit("notice", key.isEmpty() ? "Current key kept. No changes made." : "Key saved. Select Live AI to ask your own questions.");
+            } catch (Exception e) {
+                error.setText("Could not securely save this key. Try again or tap Cancel."); error.setVisibility(android.view.View.VISIBLE);
+            }
         }));
         dialog.show();
     }
@@ -191,7 +205,11 @@ public final class MainActivity extends Activity {
     @Override protected void onDestroy() {
         destroyed = true; worker.shutdownNow();
         if (speech != null) { speech.stop(); speech.shutdown(); }
-        if (web != null) { web.removeJavascriptInterface("ChalkNative"); web.destroy(); web = null; }
+        if (web != null) {
+            web.removeJavascriptInterface("ChalkNative"); web.stopLoading();
+            if (web.getParent() instanceof ViewGroup) ((ViewGroup) web.getParent()).removeView(web);
+            web.destroy(); web = null;
+        }
         super.onDestroy();
     }
 }

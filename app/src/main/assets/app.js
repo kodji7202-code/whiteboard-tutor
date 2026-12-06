@@ -26,9 +26,10 @@
     ['Home','Library','Settings'].forEach(name => $('nav' + name).classList.toggle('active', target === name.toLowerCase() || (name === 'Home' && target === 'lesson')));
     $('composerArea').classList.toggle('hidden', !['home','lesson'].includes(target));
     $('contextHint').classList.toggle('hidden', target !== 'lesson');
+    updateConfig();
     if (target === 'library') renderHistory();
     if (target === 'lesson' && lesson) renderStep();
-    window.scrollTo(0, 0);
+    (target === 'lesson' ? $('lessonScroll') : $(target)).scrollTop = 0;
   }
   function updateConfig() {
     if (!config.hasKey && mode === 'live') mode = 'demo';
@@ -54,7 +55,7 @@
       history = [{lesson:value, source:origin, date:new Date().toISOString()}, ...history.filter(item => item.lesson.title !== value.title)].slice(0,10);
       save('chalk.history', history);
     }
-    show('lesson'); updateConfig();
+    show('lesson');
   }
   function demo(id) {
     const lang = language === 'ro' || (language === 'auto' && /^ro\b/i.test(navigator.language)) ? 'ro' : 'en';

@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#f6f5ef">
   <title>Chalk · A little more understanding</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="layout.css">
   <script defer src="lessons.js"></script>
   <script defer src="app.js"></script>
 </head>
@@ -33,7 +34,8 @@
     <p class="demo-note">Three curated lessons. No key, account, or credits needed.</p>
   </main>
 
-  <main id="lesson" class="screen">
+  <main id="lesson" class="screen lesson-screen">
+    <div id="lessonScroll" class="lesson-scroll">
     <div class="lesson-meta"><button class="text-button" data-action="home">← Your classroom</button><span id="lessonSource">DEMO LESSON</span></div>
     <h1 id="lessonTitle" class="lesson-title"></h1>
     <p id="lessonSummary" class="lesson-summary"></p>
@@ -42,10 +44,13 @@
       <div id="boardContent" class="board-content"><h2 id="boardHeading"></h2><p id="boardBody"></p><div id="boardEquation" class="board-equation"></div><div id="boardDiagram" class="board-diagram"></div><span id="pen" class="pen" aria-hidden="true">✎</span></div>
       <div class="whiteboard-bottom"><span id="writingState"><i></i> Tutor is writing</span><span>chalk / classroom</span></div>
     </section>
-    <div class="playback"><button class="round-control" data-action="replay" aria-label="Replay this step">↺</button><button id="pauseButton" data-action="pause" class="pause-control">Ⅱ Pause writing</button><button id="nextButton" data-action="next" class="next-control">Next step →</button></div>
-    <button id="readButton" data-action="read" class="read-button"><span>◖))</span> Read this step aloud</button>
     <section id="quiz" class="quiz hidden"><div class="eyebrow">LET’S SEE WHAT STUCK</div><h2 id="quizQuestion"></h2><button data-action="answer" class="text-button">Reveal the explanation ↓</button><p id="quizAnswer" class="hidden"></p></section>
     <p class="accuracy-note">A learning companion, not an authority. Check important facts.</p>
+    </div>
+    <div class="lesson-controls">
+      <div class="playback"><button class="round-control" data-action="replay" aria-label="Replay this step">↺</button><button id="pauseButton" data-action="pause" class="pause-control">Ⅱ Pause writing</button><button id="nextButton" data-action="next" class="next-control">Next step →</button></div>
+      <button id="readButton" data-action="read" class="read-button"><span>◖))</span> Read this step aloud</button>
+    </div>
   </main>
 
   <main id="library" class="screen"><div class="eyebrow">YOUR LITTLE COLLECTION</div><h1>Keep the<br><em>aha moments.</em></h1><p class="intro">Your last 10 lessons, saved on this device.</p><div id="historyList" class="history-list"></div><button class="text-button danger" data-action="clearHistory">Clear saved lessons</button></main>

@@ -1,0 +1,20 @@
+/* Keep controls in normal flow. Only the classroom content scrolls, so neither
+   the composer nor Android's resized keyboard viewport can cover lesson actions. */
+html { height: 100%; }
+body { height: 100%; overflow: hidden; display: flex; flex-direction: column; }
+.topbar { flex-shrink: 0; width: 100%; margin: 0 auto; }
+.screen { flex: 1; min-height: 0; width: 100%; margin: 0 auto; overflow-y: auto; padding-bottom: 24px; overscroll-behavior: contain; }
+.composer-area, .bottom-nav { position: static; flex-shrink: 0; width: 100%; margin: 0 auto; }
+.lesson-screen.active { display: flex; flex-direction: column; padding-bottom: 12px; overflow: hidden; }
+.lesson-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.lesson-controls { flex-shrink: 0; padding-top: 10px; }
+.lesson-controls .playback { margin: 0 0 8px; }
+@media (max-height: 500px) {
+  .topbar { height: 52px; }
+  .bottom-nav { height: 52px; }
+  .screen { padding-top: 8px; }
+  .composer-area { padding-top: 6px; padding-bottom: 6px; }
+  .context-hint, .composer-caption { display: none; }
+  .lesson-controls { padding-top: 6px; }
+  .lesson-controls .read-button { padding: 6px; }
+}
