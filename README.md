@@ -42,6 +42,8 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`. Install on a running emulator 
 
 Unit tests cover strict scene validation, Unicode, incomplete/refused model responses, bounded response sizes, request settings, HTTP failures, and no retries. Node checks validate the six bundled bilingual demo fixtures. UI acceptance testing must use the installed APK; testing only the web classroom is not an Android emulator pass.
 
+GitHub Actions runs the same build and checks on pull requests and pushes. Its `chalk-debug-apk` artifact contains an installable APK; `android-check-reports` contains the JVM and lint reports. CI APKs use an ephemeral debug signing key, so uninstall an existing differently signed build before installing one (this clears that installation's local data). CI does not make paid API calls or claim emulator UI coverage.
+
 ## Architecture and data
 
 - Native Java `Activity`: local-only WebView, encrypted API-key dialog, HTTPS OpenAI client on a worker, Android speech intents/TTS, local request counter.
