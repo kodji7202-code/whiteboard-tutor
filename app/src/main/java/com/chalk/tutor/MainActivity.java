@@ -1,18 +1,23 @@
 package com.chalk.tutor;
 
 import android.annotation.SuppressLint;
+import android.annotation.TargetApi;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Build;
 import android.speech.RecognizerIntent;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.text.InputType;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.WindowInsetsAnimation;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -21,6 +26,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.WebChromeClient;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -47,7 +53,10 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         vault = new KeyVault(this); prefs = getSharedPreferences("usage", MODE_PRIVATE);
         web = new WebView(this); web.setBackgroundColor(Color.rgb(246,245,239));
-        setContentView(web, new ViewGroup.LayoutParams(-1, -1));
+        FrameLayout root = new FrameLayout(this); root.setBackgroundColor(Color.rgb(246,245,239));
+        root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        if (Build.VERSION.SDK_INT >= 30) configureInsets(root);
+        setContentView(root, new ViewGroup.LayoutParams(-1, -1));
         WebSettings settings = web.getSettings(); settings.setJavaScriptEnabled(true); settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false); settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW); settings.setBlockNetworkLoads(true);
@@ -87,6 +96,27 @@ public final class MainActivity extends Activity {
             @Override public void onError(String id) { emit("speaking", false); emit("error", "Your device voice could not read this lesson."); }
         });
         web.loadUrl(ORIGIN + "/assets/index.html");
+    }
+    @TargetApi(30)
+    private void configureInsets(FrameLayout root) {
+        // Legacy adjustResize waits for the IME animation to finish. Own the
+        // insets on Android 11+ and resize the classroom on each animation frame.
+        // Older devices retain the manifest's adjustResize behavior.
+        getWindow().setDecorFitsSystemWindows(false);
+        root.setOnApplyWindowInsetsListener((view, insets) -> {
+            applyInsets(root, insets); return WindowInsets.CONSUMED;
+        });
+        root.setWindowInsetsAnimationCallback(new WindowInsetsAnimation.Callback(WindowInsetsAnimation.Callback.DISPATCH_MODE_STOP) {
+            @Override public WindowInsets onProgress(WindowInsets insets, java.util.List<WindowInsetsAnimation> animations) {
+                applyInsets(root, insets); return insets;
+            }
+        });
+    }
+    @TargetApi(30)
+    private static void applyInsets(FrameLayout root, WindowInsets insets) {
+        Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+        int bottom = Math.max(bars.bottom, insets.getInsets(WindowInsets.Type.ime()).bottom);
+        root.setPadding(bars.left, bars.top, bars.right, bottom);
     }
     private static boolean allowed(Uri uri) {
         return "https".equals(uri.getScheme()) && "appassets.androidplatform.net".equals(uri.getHost()) && uri.getPort() == -1 && uri.getPath() != null && uri.getPath().startsWith("/assets/");
