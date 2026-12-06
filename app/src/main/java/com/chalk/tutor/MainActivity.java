@@ -146,7 +146,9 @@ public final class MainActivity extends Activity {
         if (question.isEmpty() || question.length() > TutorClient.MAX_QUESTION) { fail(id, "Use a question between 1 and 1,200 characters."); return; }
         String context = message.optString("context", ""); if (context.length() > 2400) context = context.substring(0, 2400);
         String language = message.optString("language", "auto"); if (language.length() > 40) language = "auto";
-        prefs.edit().putString("day", LocalDate.now().toString()).putInt("count", used() + 1).commit();
+        if (!prefs.edit().putString("day", LocalDate.now().toString()).putInt("count", used() + 1).commit()) {
+            fail(id, "Could not save the local request count. No API request was sent."); return;
+        }
         busy = true; config();
         String previous = context; String requestedLanguage = language;
         worker.execute(() -> {
