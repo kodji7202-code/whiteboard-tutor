@@ -113,12 +113,26 @@ public final class MainActivity extends Activity {
         // insets on Android 11+ and resize the classroom on each animation frame.
         // Older devices retain the manifest's adjustResize behavior.
         getWindow().setDecorFitsSystemWindows(false);
+        java.util.Set<WindowInsetsAnimation> imeAnimations = new java.util.HashSet<>();
         root.setOnApplyWindowInsetsListener((view, insets) -> {
-            applyInsets(root, insets); return WindowInsets.CONSUMED;
+            // Android dispatches the FINAL insets after onPrepare, before the
+            // first animated frame. Applying them here on close puts controls
+            // underneath the still-visible IME. Let onProgress own that interval.
+            if (imeAnimations.isEmpty()) applyInsets(root, insets);
+            return WindowInsets.CONSUMED;
         });
         root.setWindowInsetsAnimationCallback(new WindowInsetsAnimation.Callback(WindowInsetsAnimation.Callback.DISPATCH_MODE_STOP) {
+            @Override public void onPrepare(WindowInsetsAnimation animation) {
+                if ((animation.getTypeMask() & WindowInsets.Type.ime()) != 0) imeAnimations.add(animation);
+            }
             @Override public WindowInsets onProgress(WindowInsets insets, java.util.List<WindowInsetsAnimation> animations) {
                 applyInsets(root, insets); return insets;
+            }
+            @Override public void onEnd(WindowInsetsAnimation animation) {
+                if (imeAnimations.remove(animation) && imeAnimations.isEmpty()) {
+                    WindowInsets settled = root.getRootWindowInsets();
+                    if (settled != null) applyInsets(root, settled);
+                }
             }
         });
     }
