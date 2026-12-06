@@ -1,0 +1,216 @@
+(function() {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const native = (action, payload = {}) => {
+    if (window.ChalkNative) window.ChalkNative.send(JSON.stringify({action, ...payload}));
+    else if (action === 'settings') toast('Key storage and live lessons are available in the Android app.');
+    else if (action === 'listen') toast('Open the Android app to use device speech, or type your question.');
+    else if (action === 'speak') toast('Read-aloud uses Android device voices in the installed app.');
+  };
+  const safeRead = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
+  const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { toast('Device storage is full. This lesson was not saved.'); } };
+  let screen = 'home', lesson = null, source = 'demo', stepIndex = 0, mode = 'demo';
+  let language = safeRead('chalk.language', 'auto');
+  let config = {hasKey:false, requests:0, limit:20}, speaking = false;
+  let history = safeRead('chalk.history', []);
+  if (!Array.isArray(history)) history = [];
+  history = history.filter(item => item && item.lesson && Array.isArray(item.lesson.steps)).slice(0, 10);
+  let run = 0, paused = false, finished = false, speed = 1, request = null, timer;
+  const symbols = Array.from;
+  function toast(message) { $('toast').textContent = message; $('toast').classList.remove('hidden'); clearTimeout(timer); timer = setTimeout(() => $('toast').classList.add('hidden'), 6500); }
+  function show(target) {
+    if (request) { toast('Your tutor is preparing a lesson. Please wait.'); return; }
+    if (target !== 'lesson') { ++run; stopSpeech(); }
+    screen = target;
+    document.querySelectorAll('.screen').forEach(node => node.classList.toggle('active', node.id === target));
+    ['Home','Library','Settings'].forEach(name => $('nav' + name).classList.toggle('active', target === name.toLowerCase() || (name === 'Home' && target === 'lesson')));
+    $('composerArea').classList.toggle('hidden', !['home','lesson'].includes(target));
+    $('contextHint').classList.toggle('hidden', target !== 'lesson');
+    if (target === 'library') renderHistory();
+    if (target === 'lesson' && lesson) renderStep();
+    window.scrollTo(0, 0);
+  }
+  function updateConfig() {
+    if (!config.hasKey && mode === 'live') mode = 'demo';
+    $('modeBadge').replaceChildren(); const dot = document.createElement('i'); $('modeBadge').append(dot, document.createTextNode(mode === 'demo' ? 'Free demo' : 'Live AI'));
+    $('demoMode').classList.toggle('selected', mode === 'demo'); $('liveMode').classList.toggle('selected', mode === 'live');
+    $('connectionText').textContent = config.hasKey ? 'Key connected on this device. Live AI uses your OpenAI credits.' : 'Demo lessons never call an API. Add a key for your own questions.';
+    $('usage').textContent = `${config.requests} / ${config.limit}`;
+    $('composerCaption').textContent = mode === 'demo' ? 'Free demo · choose a topic above, or connect Live AI.' : 'Live AI · one question, one request · device voice is separate.';
+    $('question').placeholder = screen === 'lesson' ? 'Ask a follow-up question…' : 'What are you curious about?';
+  }
+  function validLesson(value) {
+    if (!value || typeof value.title !== 'string' || typeof value.summary !== 'string' || typeof value.language !== 'string' || !Array.isArray(value.steps) || value.steps.length < 1 || value.steps.length > 5 || !value.quiz || typeof value.quiz.question !== 'string' || typeof value.quiz.answer !== 'string') return false;
+    return value.steps.every(s => s && ['title','body','equation'].every(k => typeof s[k] === 'string') && s.diagram && ['none','triangle','flow','cycle'].includes(s.diagram.kind) && Array.isArray(s.diagram.labels) && s.diagram.labels.length <= 4 && s.diagram.labels.every(x => typeof x === 'string' && x.length <= 70) && (s.diagram.kind === 'none' || s.diagram.labels.length >= 2) && (s.diagram.kind !== 'triangle' || s.diagram.labels.length === 3));
+  }
+  function openLesson(value, origin, remember = true) {
+    if (!validLesson(value)) { toast('This lesson could not be read. Please choose another.'); return; }
+    lesson = value; source = origin; stepIndex = 0;
+    $('lessonTitle').textContent = value.title; $('lessonSummary').textContent = value.summary;
+    $('lessonSource').textContent = origin === 'demo' ? 'CURATED DEMO' : 'AI LESSON';
+    $('quizQuestion').textContent = value.quiz.question; $('quizAnswer').textContent = value.quiz.answer;
+    $('quizAnswer').classList.add('hidden'); $('quiz').classList.add('hidden');
+    if (remember) {
+      history = [{lesson:value, source:origin, date:new Date().toISOString()}, ...history.filter(item => item.lesson.title !== value.title)].slice(0,10);
+      save('chalk.history', history);
+    }
+    show('lesson'); updateConfig();
+  }
+  function demo(id) {
+    const lang = language === 'ro' || (language === 'auto' && /^ro\b/i.test(navigator.language)) ? 'ro' : 'en';
+    if (!['auto','en','ro'].includes(language)) toast('This curated demo is in English. Live AI can use your selected language.');
+    openLesson(window.ChalkLessons[lang][id], 'demo');
+  }
+  function stopSpeech() { if (speaking) native('stopSpeech'); speaking = false; $('readButton').textContent = '◖)) Read this step aloud'; }
+  async function tick(ms, ticket) {
+    let elapsed = 0;
+    while (elapsed < ms || paused) {
+      await new Promise(resolve => setTimeout(resolve, 22));
+      if (ticket !== run) return false;
+      if (!paused) elapsed += 22 * speed;
+    }
+    return ticket === run;
+  }
+  async function write(node, text, ticket) {
+    const chars = symbols(text); node.textContent = '';
+    for (let i = 0; i < chars.length; i += 2) {
+      if (!(await tick(23, ticket))) return false;
+      node.textContent += chars.slice(i, i + 2).join('');
+    }
+    return ticket === run;
+  }
+  function svgElement(tag, attrs = {}, text) {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, String(value)));
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+  function diagramView(diagram) {
+    if (diagram.kind === 'none') return null;
+    const svg = svgElement('svg', {viewBox:'0 0 300 190', role:'img', 'aria-label':diagram.labels.join(' → ')});
+    const path = (d, cls = '') => svg.append(svgElement('path',{d, class:cls}));
+    const label = (x,y,text) => {
+      const t = svgElement('text',{x,y,'text-anchor':'middle'});
+      const words = text.split(' '); let line = '', lines = [];
+      words.forEach(word => { if ((line + ' ' + word).length > 18 && line) { lines.push(line); line = word; } else line += (line ? ' ' : '') + word; });
+      if (line) lines.push(line);
+      lines.slice(0,3).forEach((part,i) => t.append(svgElement('tspan',{x,dy:i === 0 ? (lines.length > 1 ? -4 : 0) : 18}, part)));
+      svg.append(t);
+    };
+    if (diagram.kind === 'triangle') {
+      path('M65 143 L65 23 L246 143 Z M65 126 L82 126 L82 143');
+      label(32,85,diagram.labels[0]); label(155,174,diagram.labels[1]); label(183,64,diagram.labels[2]);
+    } else {
+      const n = diagram.labels.length;
+      let points;
+      if (diagram.kind === 'cycle') points = n === 2 ? [[75,88],[225,88]] : n === 3 ? [[150,32],[237,145],[63,145]] : [[75,40],[225,40],[225,145],[75,145]];
+      else points = n === 2 ? [[75,90],[225,90]] : n === 3 ? [[70,36],[227,90],[70,145]] : [[75,40],[225,40],[225,145],[75,145]];
+      for (let i = 0; i < n - (diagram.kind === 'cycle' ? 0 : 1); i++) {
+        const from = points[i], to = points[(i + 1) % n], dx = to[0] - from[0], dy = to[1] - from[1], length = Math.hypot(dx,dy), ux = dx/length, uy = dy/length;
+        const x1 = from[0] + ux*46, y1 = from[1] + uy*25, x2 = to[0] - ux*50, y2 = to[1] - uy*29;
+        path(`M${x1} ${y1} L${x2} ${y2} M${x2 - ux*7 - uy*4} ${y2 - uy*7 + ux*4} L${x2} ${y2} L${x2 - ux*7 + uy*4} ${y2 - uy*7 - ux*4}`, 'arrow');
+      }
+      points.forEach(([x,y],i) => { svg.append(svgElement('rect',{x:x-50,y:y-24,width:100,height:48,rx:10})); label(x,y+6,diagram.labels[i]); });
+    }
+    return svg;
+  }
+  async function draw(svg, ticket) {
+    const paths = [...svg.querySelectorAll('path,rect')]; const labels = [...svg.querySelectorAll('text')];
+    paths.forEach(path => { const size = path.getTotalLength(); path.style.strokeDasharray = size; path.style.strokeDashoffset = size; });
+    labels.forEach(label => { label.style.opacity = '0'; });
+    for (const path of paths) {
+      const length = path.getTotalLength();
+      for (let part = 0; part <= 1; part += .12) { if (!(await tick(20,ticket))) return; path.style.strokeDashoffset = length * (1-part); }
+      path.style.strokeDashoffset = '0';
+    }
+    for (const label of labels) { if (!(await tick(90,ticket))) return; label.style.opacity = '1'; }
+  }
+  async function renderStep() {
+    stopSpeech(); const ticket = ++run; paused = false; finished = false; const step = lesson.steps[stepIndex];
+    $('quiz').classList.add('hidden'); $('pen').classList.remove('hidden');
+    $('stepLabel').textContent = `STEP ${String(stepIndex + 1).padStart(2,'0')} / ${String(lesson.steps.length).padStart(2,'0')}`;
+    $('stepDots').replaceChildren();
+    lesson.steps.forEach((_,i) => { const dot = document.createElement('button'); dot.setAttribute('aria-label', `Go to step ${i + 1}`); dot.classList.toggle('current', i === stepIndex); dot.addEventListener('click',() => { stepIndex = i; renderStep(); }); $('stepDots').append(dot); });
+    $('boardHeading').textContent = ''; $('boardBody').textContent = ''; $('boardEquation').textContent = ''; $('boardDiagram').replaceChildren();
+    $('boardContent').dir = /^(ar|he|fa|ur)(-|$)/.test(lesson.language) ? 'rtl' : 'auto';
+    $('pauseButton').textContent = 'Ⅱ Pause writing'; $('writingState').textContent = '✎ Tutor is writing';
+    $('nextButton').textContent = stepIndex === lesson.steps.length - 1 ? 'Try a question →' : 'Next step →';
+    if (!(await write($('boardHeading'), step.title,ticket))) return;
+    if (!(await write($('boardBody'), step.body,ticket))) return;
+    if (!(await write($('boardEquation'), step.equation,ticket))) return;
+    const svg = diagramView(step.diagram);
+    if (svg) { $('boardDiagram').append(svg); await draw(svg,ticket); }
+    if (ticket !== run) return;
+    finished = true; $('pen').classList.add('hidden'); $('writingState').textContent = '✓ Take your time'; $('pauseButton').textContent = '✓ Step complete';
+  }
+  function renderHistory() {
+    $('historyList').replaceChildren();
+    if (!history.length) { const empty = document.createElement('p'); empty.className = 'empty-state'; empty.textContent = 'Your first aha moment is waiting. Try a lesson in Learn, then find it here.'; $('historyList').append(empty); return; }
+    history.forEach(item => {
+      const button = document.createElement('button'); button.className = 'history-item';
+      const small = document.createElement('small'); small.textContent = `${item.source === 'demo' ? 'CURATED DEMO' : 'AI LESSON'} · ${new Date(item.date).toLocaleDateString()}`;
+      const title = document.createElement('strong'); title.textContent = item.lesson.title;
+      const p = document.createElement('p'); p.textContent = item.lesson.summary;
+      button.append(small,title,p); button.addEventListener('click',() => openLesson(item.lesson,item.source,false)); $('historyList').append(button);
+    });
+  }
+  function submit() {
+    const question = $('question').value.trim();
+    if (!question) { toast('Start with something you are curious about.'); return; }
+    if (request) return;
+    if (mode === 'demo') {
+      const normalized = question.toLocaleLowerCase();
+      if (/pitag|pythag|triang|triungh|3.?4.?5/.test(normalized)) demo('pythagoras');
+      else if (/photo|foto|plant|leaf|frunz/.test(normalized)) demo('photosynthesis');
+      else if (/water|circuitul apei|ciclul apei|\bap[ăa]\b|cloud|ploaie|rain/.test(normalized)) demo('water');
+      else { toast('Demo mode has three curated topics. Choose one, or connect your key in Settings for any question.'); return; }
+      $('question').value = ''; $('question').blur(); return;
+    }
+    if (!config.hasKey) { toast('Connect an OpenAI key in Settings first.'); return; }
+    request = String(Date.now()); $('loading').classList.remove('hidden'); $('sendButton').disabled = true; $('question').blur(); stopSpeech();
+    const context = screen === 'lesson' && lesson ? lesson.title + '\n' + lesson.steps.map(s => s.body + ' ' + s.equation).join('\n') : '';
+    native('ask',{id:request,question,language,context:context.slice(0,2400)});
+  }
+  function receive(event) {
+    switch (event.type) {
+      case 'config': config = {...config,...event.data}; updateConfig(); break;
+      case 'lesson':
+        if (event.data.id !== request) return;
+        request = null; $('loading').classList.add('hidden'); $('sendButton').disabled = false;
+        if (!validLesson(event.data.lesson)) { toast('The tutor returned an unreadable lesson. Your question is still in the box.'); return; }
+        $('question').value = ''; openLesson(event.data.lesson,'ai'); break;
+      case 'lessonError':
+        if (event.data.id !== request) return;
+        request = null; $('loading').classList.add('hidden'); $('sendButton').disabled = false; toast(event.data.message); break;
+      case 'transcript': $('question').value = symbols(String(event.data)).slice(0,1200).join(''); toast('Question captured. Review it, then tap ↑ to send.'); break;
+      case 'speaking': speaking = Boolean(event.data); $('readButton').textContent = speaking ? '■ Stop reading' : '◖)) Read this step aloud'; break;
+      case 'error': case 'notice': toast(String(event.data)); break;
+      default: break;
+    }
+  }
+  const actions = {
+    home:() => show('home'), library:() => show('library'), settings:() => { show('settings'); native('config'); },
+    replay:() => renderStep(),
+    pause:() => { if (finished) return; paused = !paused; $('pauseButton').textContent = paused ? '▶ Resume writing' : 'Ⅱ Pause writing'; $('writingState').textContent = paused ? 'Ⅱ Your board is paused' : '✎ Tutor is writing'; $('pen').classList.toggle('hidden',paused); },
+    speed:() => { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; $('speedButton').textContent = speed + '×'; },
+    next:() => { if (stepIndex < lesson.steps.length-1) { stepIndex++; renderStep(); } else { ++run; finished = true; $('pen').classList.add('hidden'); const s = lesson.steps[stepIndex]; $('boardHeading').textContent=s.title; $('boardBody').textContent=s.body; $('boardEquation').textContent=s.equation; $('boardDiagram').replaceChildren(); const svg=diagramView(s.diagram); if(svg) $('boardDiagram').append(svg); $('writingState').textContent='✓ Take your time'; $('pauseButton').textContent='✓ Step complete'; $('quiz').classList.remove('hidden'); $('quiz').scrollIntoView({behavior:'smooth',block:'center'}); } },
+    answer:() => { $('quizAnswer').classList.toggle('hidden'); },
+    read:() => { if (!lesson) return; if (speaking) stopSpeech(); else { const s = lesson.steps[stepIndex]; native('speak',{text:`${s.title}. ${s.body} ${s.equation}`.slice(0,3900),language:lesson.language}); } },
+    voice:() => native('listen',{language}), connect:() => native('settings'),
+    demoMode:() => { mode = 'demo'; updateConfig(); },
+    liveMode:() => { if (!config.hasKey) { toast('Connect an OpenAI key below to enable Live AI.'); return; } mode = 'live'; updateConfig(); },
+    clearHistory:() => { if (!history.length) { toast('No lessons to clear.'); return; } if (window.confirm('Delete saved lessons from this device? Your OpenAI key is not affected.')) { history=[]; save('chalk.history',history); renderHistory(); toast('Saved lessons cleared.'); } }
+  };
+  document.addEventListener('click',event => {
+    const button = event.target.closest('button'); if (!button) return;
+    if (button.dataset.demo) demo(button.dataset.demo);
+    else if (actions[button.dataset.action]) actions[button.dataset.action]();
+  });
+  $('questionForm').addEventListener('submit',event => { event.preventDefault(); submit(); });
+  $('question').addEventListener('keydown',event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); submit(); } });
+  $('language').value = language;
+  if (!$('language').value) { language = 'auto'; $('language').value = 'auto'; }
+  $('language').addEventListener('change',() => { language = $('language').value; save('chalk.language',language); toast('Language saved for your next lesson.'); });
+  window.ChalkApp = {receive, back:() => { if (screen !== 'home') show('home'); else native('exit'); }};
+  updateConfig(); native('config');
+})();

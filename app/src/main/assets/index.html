@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f6f5ef">
+  <title>Chalk · A little more understanding</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="lessons.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <button class="brand" data-action="home" aria-label="Chalk home"><span class="brand-mark">c<span>↗</span></span>chalk<span class="brand-dot">.</span></button>
+    <div class="header-right"><span id="modeBadge" class="badge"><i></i>Free demo</span><button class="icon-button" data-action="settings" aria-label="Open settings">⚙</button></div>
+  </header>
+  <main id="home" class="screen active">
+    <div class="eyebrow">YOUR CURIOSITY, EXPLAINED.</div>
+    <h1>A little more<br><em>understanding.</em></h1>
+    <p class="intro">Big ideas. Small steps. A tutor who<br>draws it out, just for you.</p>
+    <section class="hero-board" aria-label="A preview of learning on a whiteboard">
+      <div class="board-tag"><span class="live-dot"></span> AHA, THERE IT IS.</div>
+      <div class="hero-equation">a² + b² = c²<span class="chalk-underline"></span></div>
+      <svg viewBox="0 0 300 118" aria-label="A right triangle with sides 3, 4 and 5" role="img"><path d="M70 96 L70 18 L228 96 Z M70 80 L86 80 L86 96"/><text x="45" y="66">3</text><text x="144" y="116">4</text><text x="159" y="48">5</text><path class="accent-stroke" d="M235 51 Q271 49 265 76 M256 68 L265 78 L274 67"/><text class="hero-note" x="222" y="31">it clicks!</text></svg>
+      <div class="board-foot"><span class="tiny-pencil">✎</span> Made to make sense.</div>
+    </section>
+    <div class="section-heading"><h2>Where shall we start?</h2><span>TRY A LESSON</span></div>
+    <div class="topic-grid">
+      <button class="topic-card" data-demo="pythagoras"><span class="topic-icon math">△</span><strong>Make math click</strong><span>The 3–4–5 triangle <b>↗</b></span></button>
+      <button class="topic-card" data-demo="photosynthesis"><span class="topic-icon science">♧</span><strong>Follow your nature</strong><span>How plants eat <b>↗</b></span></button>
+    </div>
+    <button class="wide-topic" data-demo="water"><span>↻</span><div><strong>A world of little wonders</strong><small>Follow a drop through the water cycle</small></div><b>↗</b></button>
+    <p class="demo-note">Three curated lessons. No key, account, or credits needed.</p>
+  </main>
+
+  <main id="lesson" class="screen">
+    <div class="lesson-meta"><button class="text-button" data-action="home">← Your classroom</button><span id="lessonSource">DEMO LESSON</span></div>
+    <h1 id="lessonTitle" class="lesson-title"></h1>
+    <p id="lessonSummary" class="lesson-summary"></p>
+    <section class="whiteboard" aria-label="Animated lesson whiteboard">
+      <div class="whiteboard-top"><span id="stepLabel">STEP 01</span><div id="stepDots" class="step-dots" aria-label="Lesson steps"></div><button id="speedButton" data-action="speed" class="speed-button" aria-label="Change writing speed">1×</button></div>
+      <div id="boardContent" class="board-content"><h2 id="boardHeading"></h2><p id="boardBody"></p><div id="boardEquation" class="board-equation"></div><div id="boardDiagram" class="board-diagram"></div><span id="pen" class="pen" aria-hidden="true">✎</span></div>
+      <div class="whiteboard-bottom"><span id="writingState"><i></i> Tutor is writing</span><span>chalk / classroom</span></div>
+    </section>
+    <div class="playback"><button class="round-control" data-action="replay" aria-label="Replay this step">↺</button><button id="pauseButton" data-action="pause" class="pause-control">Ⅱ Pause writing</button><button id="nextButton" data-action="next" class="next-control">Next step →</button></div>
+    <button id="readButton" data-action="read" class="read-button"><span>◖))</span> Read this step aloud</button>
+    <section id="quiz" class="quiz hidden"><div class="eyebrow">LET’S SEE WHAT STUCK</div><h2 id="quizQuestion"></h2><button data-action="answer" class="text-button">Reveal the explanation ↓</button><p id="quizAnswer" class="hidden"></p></section>
+    <p class="accuracy-note">A learning companion, not an authority. Check important facts.</p>
+  </main>
+
+  <main id="library" class="screen"><div class="eyebrow">YOUR LITTLE COLLECTION</div><h1>Keep the<br><em>aha moments.</em></h1><p class="intro">Your last 10 lessons, saved on this device.</p><div id="historyList" class="history-list"></div><button class="text-button danger" data-action="clearHistory">Clear saved lessons</button></main>
+
+  <main id="settings" class="screen"><div class="eyebrow">MAKE YOURSELF AT HOME</div><h1>Your tutor.<br><em>Your pace.</em></h1>
+    <section class="settings-card"><h2>Classroom mode</h2><div class="segmented"><button id="demoMode" data-action="demoMode" class="selected">Free demo</button><button id="liveMode" data-action="liveMode">Live AI</button></div><p id="connectionText">Demo lessons never call an API.</p><button class="primary wide" data-action="connect">Connect OpenAI key →</button><p class="fine-print">Your key stays encrypted on this device. Personal prototype only; never share a key with other testers.</p></section>
+    <section class="settings-card"><h2>Lesson language</h2><label for="language">Explain and listen in</label><select id="language"><option value="auto">Match my question</option><option value="ro">Română</option><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="pt">Português</option><option value="ar">العربية</option><option value="hi">हिन्दी</option><option value="ja">日本語</option><option value="zh">中文</option><option value="ko">한국어</option><option value="uk">Українська</option></select><p class="fine-print">Live lessons can follow any language in your question. Demos are available in English and Romanian. Voice depends on voices and recognition installed on your phone.</p></section>
+    <section class="settings-card"><h2>Small footprint. Clear limits.</h2><div class="usage-line"><span>AI attempts today</span><strong id="usage">0 / 20</strong></div><div class="usage-line"><span>Tutor model</span><strong>GPT-6 Luna</strong></div><p>At most 2,400 output tokens per request. No background calls or automatic retries. This device limit is not an OpenAI spending cap.</p><p class="fine-print">Voice is tap-to-talk with Android recognition and text-to-speech, not a continuous realtime conversation. Your speech provider may need internet. Typed questions go to OpenAI only in Live AI mode. Lesson history stays on this device.</p></section>
+    <div class="about">chalk. <span>0.1 · an early, curious prototype</span></div>
+  </main>
+
+  <div id="composerArea" class="composer-area">
+    <div id="contextHint" class="context-hint hidden">Keep the conversation going. Ask a follow-up.</div>
+    <form id="questionForm" class="composer"><button type="button" data-action="voice" class="mic-button" aria-label="Speak a question"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg></button><label class="sr-only" for="question">Your question</label><textarea id="question" rows="1" maxlength="1200" placeholder="What are you curious about?"></textarea><button id="sendButton" class="send-button" type="submit" aria-label="Ask tutor">↑</button></form>
+    <div id="composerCaption" class="composer-caption">A question is a very good place to start.</div>
+  </div>
+  <nav class="bottom-nav" aria-label="Main navigation"><button data-action="home" class="active" id="navHome"><span>⌂</span>Learn</button><button data-action="library" id="navLibrary"><span>▤</span>My lessons</button><button data-action="settings" id="navSettings"><span>⚙</span>Settings</button></nav>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  <div id="loading" class="loading hidden" role="status" aria-live="polite"><div class="loading-card"><div class="loading-pencil">✎</div><h2>Finding a way<br>to make it click.</h2><p>Your tutor is preparing the board…</p><small>One request. No automatic retries.</small></div></div>
+</body>
+</html>
