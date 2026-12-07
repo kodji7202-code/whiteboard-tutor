@@ -14,7 +14,7 @@ function classroom() {
       this.id = id; this.value = ''; this.textContent = ''; this.children = []; this.style = {};
       const classes = new Set();
       this.classList = {
-        add: name => classes.add(name), remove: name => classes.delete(name),
+        add: name => classes.add(name), remove: name => classes.delete(name), contains: name => classes.has(name),
         toggle: (name, on = !classes.has(name)) => on ? classes.add(name) : classes.delete(name)
       };
     }
@@ -35,7 +35,7 @@ function classroom() {
     querySelectorAll: () => ['home', 'lesson', 'library', 'settings'].map(element),
     addEventListener: (name, handler) => events.set(name, handler)
   };
-  const window = {ChalkLessons:lessons, ChalkNative:{send:json => sent.push(JSON.parse(json))}, confirm:() => true};
+  const window = {ChalkLessons:lessons, ChalkPresentation:require('../app/src/main/assets/presentation.js'), ChalkNative:{send:json => sent.push(JSON.parse(json))}, confirm:() => true};
   vm.runInNewContext(source, {
     document, window, localStorage:{getItem:key => storage.get(key) ?? null, setItem:(key, value) => storage.set(key, value)},
     navigator:{language:'en-US'}, setTimeout:() => 0, clearTimeout:() => {}
@@ -48,9 +48,145 @@ function classroom() {
     return sent.findLast(message => message.action === 'ask');
   };
   const complete = (request, lesson) => app.receive({type:'lesson', data:{id:request.id, lesson}});
-  return {app, element, sent, start, complete, history:() => JSON.parse(storage.get('chalk.history') || '[]')};
+  return {app, element, sent, start, complete, click, history:() => JSON.parse(storage.get('chalk.history') || '[]')};
 }
 
+test('finishing the handwriting never skips a page; forward and back remain learner controlled', () => {
+  const page = classroom();
+  page.complete(page.start('Explain triangles'),lessons.en.pythagoras);
+  const firstLabel = page.element('stepLabel').textContent;
+  page.click('next');
+  assert.equal(page.element('stepLabel').textContent,firstLabel);
+  assert.equal(page.element('boardHeading').textContent,lessons.en.pythagoras.title);
+  assert.equal(page.element('nextButton').textContent,'Next page →');
+  page.click('next');
+  assert.match(page.element('stepLabel').textContent,/PAGE 2 /);
+  page.click('previous');
+  assert.equal(page.element('stepLabel').textContent,firstLabel);
+});
+test('lesson boards hide question entry until explicitly requested, without removing native navigation', () => {
+  const page = classroom();
+  page.app.receive({type:'config',data:{nativeComposer:true,hasKey:true}});
+  page.complete(page.start('Explain triangles'),lessons.en.pythagoras);
+  assert.equal(page.sent.findLast(message => message.action === 'composer').visible,false);
+  page.click('followup');
+  assert.equal(page.sent.findLast(message => message.action === 'composer').visible,true);
+  page.app.back();
+  assert.equal(page.sent.findLast(message => message.action === 'composer').visible,true);
+});
+test('native Close recovers question input without a reachable WebView control and keeps the draft', () => {
+  const page = classroom();
+  page.app.receive({type:'config',data:{nativeComposer:true,hasKey:true}});
+  page.complete(page.start('Explain triangles'),lessons.en.pythagoras);
+  page.click('followup');
+  page.element('question').value = 'Keep this question';
+  assert.equal(page.sent.findLast(message => message.action === 'composer').visible,true);
+  page.app.closeInput();
+  assert.equal(page.sent.findLast(message => message.action === 'composer').visible,false);
+  assert.equal(page.element('question').value,'Keep this question');
+  page.app.closeInput();
+  assert.equal(page.sent.findLast(message => message.action === 'composer').visible,false);
+});
+test('opening follow-up input immediately refits the board even without a window resize', () => {
+  const page = classroom(), lesson = structuredClone(lessons.en.pythagoras);
+  lesson.summary = 'A detailed introduction. '.repeat(18);
+  lesson.steps.forEach(step => { step.diagram = {kind:'none',labels:[]}; });
+  page.complete(page.start('Explain triangles'),lesson);
+  page.click('next');
+  const before = Number(page.element('stepLabel').textContent.split('/')[1]);
+  const board = page.element('boardContent');
+  Object.defineProperties(board,{
+    clientHeight:{get:() => page.element('composerArea').classList.contains('hidden') ? 200 : 100},
+    scrollHeight:{get:() => Math.max(board.clientHeight,
+      page.element('boardHeading').textContent.length + page.element('boardBody').textContent.length + page.element('boardEquation').textContent.length)},
+    clientWidth:{value:500}, scrollWidth:{value:500}
+  });
+  page.click('followup');
+  const after = Number(page.element('stepLabel').textContent.split('/')[1]);
+  assert.ok(after > before,'smaller board needs more pages');
+  assert.ok(board.scrollHeight <= board.clientHeight,'restored visible text fits immediately');
+});
+test('a page needing more space can be skipped without exposing clipped content', () => {
+  const page = classroom(), lesson = structuredClone(lessons.en.pythagoras);
+  lesson.steps.forEach(step => { step.diagram = {kind:'none',labels:[]}; });
+  page.complete(page.start('Explain triangles'),lesson);
+  const board = page.element('boardContent');
+  Object.defineProperties(board,{
+    clientHeight:{value:1},scrollHeight:{value:2},clientWidth:{value:100},scrollWidth:{value:100}
+  });
+  page.click('followup');
+  assert.equal(page.element('nextButton').textContent,'Skip this page →');
+  assert.equal(page.element('nextButton').disabled,false);
+  assert.equal(page.element('boardBody').textContent,'');
+  page.click('next');
+  assert.match(page.element('stepLabel').textContent,/PAGE 2 /);
+  assert.equal(page.element('boardBody').textContent,'');
+});
+test('opening question input preserves already written text and leaves the writer paused', () => {
+  const page = classroom();
+  page.complete(page.start('Explain triangles'),lessons.en.pythagoras);
+  page.element('boardHeading').textContent = lessons.en.pythagoras.title;
+  const prefix = lessons.en.pythagoras.summary.slice(0,24);
+  page.element('boardBody').textContent = prefix;
+  page.click('followup');
+  assert.equal(page.element('boardBody').textContent,prefix);
+  assert.equal(page.element('boardHeading').textContent,lessons.en.pythagoras.title);
+  assert.match(page.element('pauseButton').textContent,/Resume/);
+});
+test('refitting the current page does not stop active narration', () => {
+  const page = classroom();
+  page.complete(page.start('Explain triangles'),lessons.en.pythagoras);
+  page.app.receive({type:'speaking',data:true});
+  const before = page.sent.filter(message => message.action === 'stopSpeech').length;
+  page.click('followup');
+  assert.equal(page.sent.filter(message => message.action === 'stopSpeech').length,before);
+  assert.equal(page.element('readButton').textContent,'Stop reading');
+  page.click('read');
+  assert.equal(page.sent.filter(message => message.action === 'stopSpeech').length,before + 1);
+  assert.equal(page.element('readButton').textContent,'Read aloud');
+});
+test('making room after a blocked page restores its paused text, not the recovery overlay', () => {
+  const page = classroom(), lesson = structuredClone(lessons.en.pythagoras);
+  lesson.steps.forEach(step => { step.diagram = {kind:'none',labels:[]}; });
+  page.complete(page.start('Explain triangles'),lesson);
+  page.element('boardHeading').textContent = lesson.title;
+  const prefix = lesson.summary.slice(0,24);
+  page.element('boardBody').textContent = prefix;
+  const board = page.element('boardContent'); let height = 1;
+  Object.defineProperties(board,{
+    clientHeight:{get:() => height},clientWidth:{value:300},scrollWidth:{value:300},
+    scrollHeight:{get:() => !page.element('boardSpaceNotice').classList.contains('hidden') ? height + 1 :
+      Math.max(height,page.element('boardHeading').textContent.length + page.element('boardBody').textContent.length + page.element('boardEquation').textContent.length)}
+  });
+  page.click('followup');
+  assert.equal(page.element('followupButton').textContent,'Close input');
+  assert.match(page.element('writingState').textContent,/close input or skip/);
+  height = 200;
+  page.click('followup');
+  assert.equal(page.element('boardSpaceNotice').classList.contains('hidden'),true);
+  assert.equal(page.element('boardBody').textContent,prefix);
+  assert.match(page.element('pauseButton').textContent,/Resume/);
+});
+test('closing question input retains all text revealed before its smaller page fragments', () => {
+  const page = classroom(), lesson = structuredClone(lessons.en.pythagoras);
+  lesson.summary = 'A detailed introduction. '.repeat(18);
+  lesson.steps.forEach(step => { step.diagram = {kind:'none',labels:[]}; });
+  const board = page.element('boardContent');
+  Object.defineProperties(board,{
+    clientHeight:{get:() => page.element('composerArea').classList.contains('hidden') ? 200 : 100},
+    scrollHeight:{get:() => Math.max(board.clientHeight,
+      page.element('boardHeading').textContent.length + page.element('boardBody').textContent.length + page.element('boardEquation').textContent.length)},
+    clientWidth:{value:500},scrollWidth:{value:500}
+  });
+  page.complete(page.start('Explain triangles'),lesson);
+  page.click('next');
+  const original = page.element('boardBody').textContent;
+  page.click('followup');
+  assert.ok(page.element('boardBody').textContent.length < original.length);
+  page.click('followup');
+  assert.equal(page.element('boardBody').textContent,original);
+  assert.equal(page.element('nextButton').textContent,'Next page →');
+});
 test('distinct AI lessons with the same title both remain in history', () => {
   const page = classroom();
   const first = structuredClone(lessons.en.pythagoras);

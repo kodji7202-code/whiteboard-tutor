@@ -62,6 +62,54 @@
       }
     }
   };
+  // More teaching, not smaller handwriting: examples and reasoning become separate fitted boards.
+  const extensions = {
+    en: {
+      pythagoras: [
+        step('What does “squared” mean?', 'Squaring means multiplying a number by itself. A square with sides 3 units long has an area of 3 × 3 = 9 square units. That is why we write 3² = 9. Imagine building a square outward from each side of the triangle: we are comparing those three areas, not adding the side lengths.', '3² = 3 × 3 = 9'),
+        step('Another example: find a shorter side', 'Suppose a right triangle has a hypotenuse of 13 cm and one shorter side of 5 cm. First identify 13 as c because it is opposite the right angle. Start with 5² + b² = 13². Subtract 25 from both sides: b² = 169 − 25 = 144. The positive square root is 12, so the missing side is 12 cm. Check: 25 + 144 = 169.', 'b = √(13² − 5²) = 12 cm', 'triangle', ['5 cm','12 cm','13 cm']),
+        step('Why we take the square root', 'In the 3–4 example, 25 is the AREA of the square on the longest side, not the length of that side. A length of 25 would create an area of 625! Taking √25 gives 5 and returns us from square units to ordinary length units. Although (−5)² is also 25, a physical length cannot be negative, so use the positive root.'),
+        step('Check the idea before using it', 'The right-angle condition matters: do not apply this rule to every triangle. Find the longest side first and call it c; its square stands alone. Add squares when finding c, subtract when finding a shorter side, and then take a square root. Finally check the size: our 5-unit hypotenuse is longer than 3 or 4, but shorter than 3 + 4 = 7.')
+      ],
+      photosynthesis: [
+        step('Food means stored chemical energy', 'A plant cannot walk to find food. It uses light energy to build glucose, a sugar containing stored chemical energy. Think of a leaf near a sunny window: light supplies the energy for making sugar, while air and water supply the material. Sunlight is not a substance that turns into the plant, and soil is not a ready-made supply of sugar.'),
+        step('A worked example: count the molecules', 'The simplified balanced equation uses 6 molecules of carbon dioxide and 6 of water to make 1 molecule of glucose and 6 of oxygen. If the plant makes 2 glucose molecules, double every amount: 12 CO₂ and 12 H₂O give 2 glucose and 12 O₂. This is a ratio, not a growth-speed prediction: light, water, temperature and other conditions can limit the real rate.', '12 CO₂ + 12 H₂O → 2 C₆H₁₂O₆ + 12 O₂'),
+        step('What changes at night?', 'Now compare the same leaf in daylight and darkness. In daylight it can photosynthesise when other conditions are suitable. In darkness there is no light energy for that process, but the plant still needs energy to live. It carries out cellular respiration, using stored sugar and oxygen to release usable energy. Plants respire during the day too; photosynthesis and respiration are different processes.'),
+        step('Avoid the “plants eat soil” mistake', 'Roots do absorb water and essential mineral nutrients from soil. Those minerals help the plant function, but they are not the main source of the carbon in its sugars. That carbon comes from CO₂ in the air. Remember the three roles: light provides energy, water and CO₂ provide reactants, and glucose stores chemical energy. The plant can use glucose for respiration or building materials such as cellulose.')
+      ],
+      water: [
+        step('Example: why a wet shirt dries', 'A wet shirt can dry without the water boiling. Some water molecules at its surface gain enough energy to escape into the air as invisible water vapour. Warmth supplies energy, wind carries moist air away, and spreading the shirt exposes more surface. The liquid water has changed state and location; it has not vanished from the world.'),
+        step('Example: drops outside a cold glass', 'Put a cold drink in a dry glass. Drops can form on the OUTSIDE even though no water has leaked through the glass. Water vapour already in the nearby air cools at the cold surface and condenses into liquid. This is the same change of state involved in cloud formation, although cloud droplets form around tiny particles in cooling air.', 'water vapour → cooling → liquid drops'),
+        step('Follow a measured amount of water', 'Imagine a shallow dish holding 100 mL of water. Later it holds 80 mL. If none was spilled, drunk or otherwise removed, the missing 20 mL evaporated into the air. It still exists as water vapour. Later that vapour may condense and fall elsewhere. In nature, runoff and water moving into soil add other routes, so always state the assumptions before doing this simple calculation.', '100 mL − 80 mL = 20 mL evaporated'),
+        step('A cycle, not one identical journey', 'There is no compulsory starting point or fixed travel time. One drop may return to the air quickly; another may stay in groundwater or ice for years or much longer. Plants also release water vapour through transpiration. Water matter moves through repeating pathways, while energy enters mainly from the Sun. Remember: evaporation, condensation, precipitation, and collection or flow back toward storage.')
+      ]
+    },
+    ro: {
+      pythagoras: [
+        step('Ce înseamnă „la pătrat”?', 'A ridica la pătrat înseamnă să înmulțești un număr cu el însuși. Un pătrat cu latura de 3 unități are aria 3 × 3 = 9 unități pătrate. De aceea scriem 3² = 9. Imaginează-ți câte un pătrat construit în exteriorul fiecărei laturi a triunghiului: comparăm ariile acestor pătrate, nu adunăm direct lungimile laturilor.', '3² = 3 × 3 = 9'),
+        step('Alt exemplu: aflăm o catetă', 'Un triunghi dreptunghic are ipotenuza de 13 cm și o catetă de 5 cm. Alegem c = 13 fiindcă această latură este opusă unghiului drept. Pornim de la 5² + b² = 13². Scădem 25 din ambele părți: b² = 169 − 25 = 144. Rădăcina pozitivă este 12, deci cateta lipsă are 12 cm. Verificăm: 25 + 144 = 169.', 'b = √(13² − 5²) = 12 cm', 'triangle', ['5 cm','12 cm','13 cm']),
+        step('De ce extragem rădăcina pătrată?', 'În exemplul cu 3 și 4, numărul 25 reprezintă ARIA pătratului construit pe ipotenuză, nu lungimea ipotenuzei. O latură de 25 ar produce o arie de 625! Calculând √25 = 5, revenim de la unități pătrate la unități de lungime. Și (−5)² este 25, dar o lungime nu poate fi negativă; alegem rădăcina pozitivă.'),
+        step('Verifică înainte să aplici regula', 'Condiția unghiului drept este esențială: regula nu se aplică oricărui triunghi. Identifică ipotenuza, latura opusă unghiului drept, și noteaz-o cu c. Aduni pătratele când cauți ipotenuza; scazi când cauți o catetă. La final extragi rădăcina. Verifică și mărimea: ipotenuza de 5 este mai lungă decât 3 sau 4, dar mai scurtă decât 3 + 4 = 7.')
+      ],
+      photosynthesis: [
+        step('Hrana înseamnă energie stocată', 'Planta nu poate pleca în căutarea hranei. Folosește energia luminii pentru a construi glucoză, un zahăr care stochează energie chimică. Gândește-te la o frunză lângă o fereastră însorită: lumina furnizează energia, iar aerul și apa furnizează materia. Lumina nu este o substanță care se transformă în plantă, iar solul nu este o rezervă de zahăr gata preparat.'),
+        step('Exemplu calculat: numărăm moleculele', 'Ecuația simplificată folosește 6 molecule de dioxid de carbon și 6 de apă pentru a produce 1 moleculă de glucoză și 6 de oxigen. Pentru 2 molecule de glucoză dublăm toate cantitățile: 12 CO₂ și 12 H₂O dau 2 glucoză și 12 O₂. Acesta este un raport, nu o predicție a vitezei de creștere: lumina, apa, temperatura și alți factori pot limita ritmul real.', '12 CO₂ + 12 H₂O → 2 C₆H₁₂O₆ + 12 O₂'),
+        step('Ce se schimbă noaptea?', 'Compară aceeași frunză ziua și noaptea. Ziua poate face fotosinteză dacă și celelalte condiții sunt potrivite. În întuneric lipsește energia luminii pentru acest proces, dar planta are în continuare nevoie de energie ca să trăiască. Prin respirație celulară folosește zahărul stocat și oxigenul pentru a elibera energie utilizabilă. Plantele respiră și ziua; respirația și fotosinteza sunt procese diferite.'),
+        step('Evită ideea „plantele mănâncă sol”', 'Rădăcinile absorb apă și nutrienți minerali esențiali din sol. Mineralele ajută planta să funcționeze, dar nu sunt sursa principală a carbonului din zaharuri. Carbonul vine din CO₂ din aer. Reține rolurile: lumina furnizează energie, apa și CO₂ sunt reactanți, iar glucoza stochează energie chimică. Planta poate folosi glucoza pentru respirație sau pentru materiale de construcție precum celuloza.')
+      ],
+      water: [
+        step('Exemplu: de ce se usucă un tricou?', 'Un tricou ud se poate usca fără ca apa să fiarbă. Unele molecule de la suprafață primesc suficientă energie pentru a trece în aer ca vapori invizibili. Căldura furnizează energie, vântul îndepărtează aerul umed, iar întinderea tricoului mărește suprafața expusă. Apa și-a schimbat starea și locul; nu a dispărut din lume.'),
+        step('Exemplu: picături pe un pahar rece', 'Pune o băutură rece într-un pahar uscat. Pe EXTERIOR apar picături chiar dacă apa nu a trecut prin sticlă. Vaporii existenți în aerul din jur se răcesc la suprafața rece și se condensează în apă lichidă. Este aceeași schimbare de stare implicată în formarea norilor, unde picăturile apar în jurul unor particule foarte mici din aerul care se răcește.', 'vapori de apă → răcire → picături lichide'),
+        step('Urmărește o cantitate măsurată', 'Imaginează-ți un vas puțin adânc cu 100 mL de apă. Mai târziu are 80 mL. Dacă apa nu a fost vărsată, băută sau îndepărtată altfel, cei 20 mL lipsă s-au evaporat. Apa există încă sub formă de vapori și poate apoi să se condenseze și să cadă în alt loc. În natură există și scurgere și infiltrare în sol; de aceea precizăm ipotezele înaintea unui calcul atât de simplu.', '100 mL − 80 mL = 20 mL evaporați'),
+        step('Un circuit, nu o călătorie identică', 'Nu există un început obligatoriu sau o durată fixă. O picătură poate reveni repede în aer; alta poate rămâne în apă subterană sau gheață ani ori mult mai mult. Plantele eliberează și ele vapori prin transpirație. Materia, adică apa, circulă pe trasee care se repetă, iar energia vine în principal de la Soare. Reține: evaporare, condensare, precipitații și acumulare sau curgere spre rezervoare.')
+      ]
+    }
+  };
+  for (const locale of ['en','ro']) for (const topic of Object.keys(extensions[locale])) {
+    const extra = extensions[locale][topic];
+    lessons[locale][topic].steps.splice(1,0,extra[0]);
+    lessons[locale][topic].steps.push(...extra.slice(1));
+  }
   if (typeof module !== 'undefined') module.exports = lessons;
   else root.ChalkLessons = lessons;
 })(typeof window !== 'undefined' ? window : globalThis);

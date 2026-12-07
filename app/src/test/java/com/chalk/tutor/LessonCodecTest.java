@@ -43,6 +43,13 @@ public class LessonCodecTest {
         JSONObject empty=lesson().put("steps",new JSONArray());
         assertThrows(IllegalArgumentException.class, () -> LessonCodec.validate(empty));
     }
+    @Test public void permitsDetailedEightStepLessonsButStillBoundsThem() throws Exception {
+        JSONObject value=lesson(); JSONArray steps=value.getJSONArray("steps");
+        while (steps.length() < 8) steps.put(new JSONObject(steps.getJSONObject(0).toString()));
+        assertEquals(8,LessonCodec.validate(value).getJSONArray("steps").length());
+        steps.put(new JSONObject(steps.getJSONObject(0).toString()));
+        assertThrows(IllegalArgumentException.class, () -> LessonCodec.validate(value));
+    }
     @Test public void schemaIsStrictAndRequiresAllProperties() throws Exception {
         JSONObject schema=LessonCodec.schema(); assertFalse(schema.getBoolean("additionalProperties"));
         assertEquals(schema.getJSONObject("properties").length(), schema.getJSONArray("required").length());

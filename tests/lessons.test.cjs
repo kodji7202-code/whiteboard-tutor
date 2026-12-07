@@ -7,7 +7,7 @@ for (const [language, topics] of Object.entries(lessons)) {
       assert.equal(lesson.language,language);
       assert.ok(lesson.title.length > 0 && lesson.title.length <= 100);
       assert.ok(lesson.summary.length <= 500);
-      assert.ok(lesson.steps.length >= 3 && lesson.steps.length <= 5);
+      assert.equal(lesson.steps.length,8);
       for (const step of lesson.steps) {
         assert.ok(step.title.length <= 100 && step.body.length <= 900 && step.equation.length <= 180);
         assert.ok(['none','flow','cycle','triangle'].includes(step.diagram.kind));

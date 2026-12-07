@@ -33,7 +33,7 @@ public class TutorClientTest {
         assertThrows(IllegalArgumentException.class, () -> client.lesson("test-only-not-a-key","Explain a triangle","ro","Previous text"));
         JSONObject body = new JSONObject(connection.sent.toString(java.nio.charset.StandardCharsets.UTF_8));
         assertEquals("gpt-6-luna", body.getString("model"));
-        assertEquals(2400, body.getInt("max_output_tokens"));
+        assertEquals(4200, body.getInt("max_output_tokens"));
         assertFalse(body.getBoolean("store"));
         assertEquals("none",body.getJSONObject("reasoning").getString("effort"));
         assertTrue(body.getJSONObject("text").getJSONObject("format").getBoolean("strict"));

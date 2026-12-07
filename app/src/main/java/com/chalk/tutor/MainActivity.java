@@ -60,6 +60,7 @@ public final class MainActivity extends Activity {
         column.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
         controls = new ClassroomControls(this, new ClassroomControls.Actions() {
             @Override public void submit(String question) { callClassroom("submitNative", question); }
+            @Override public void closeInput() { callClassroom("closeInput", ""); }
             @Override public void listen(String language) { MainActivity.this.listen(language); }
             @Override public void navigate(String screen) { callClassroom("navigate", screen); }
         });
