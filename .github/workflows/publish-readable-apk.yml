@@ -1,0 +1,71 @@
+name: Publish readable prototype APK
+
+on:
+  push:
+    branches: ['devin/*-publish-readable-apk']
+    paths:
+      - .github/workflows/publish-readable-apk.yml
+      - distribution/chalk-20e329d-debug.apk
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify exact emulator-tested APK
+        run: |
+          echo '3b70d1768cfb2182125b6cc24cf56035a17f3a9f276443070f8f7cc03dc98040  distribution/chalk-20e329d-debug.apk' | sha256sum --check --strict
+      - name: Merge the accepted PR without bypassing repository rules
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          expected=20e329d9273e57eea4716945de47e9946ea1b310
+          test "$(gh pr view 2 --repo "$GITHUB_REPOSITORY" --json headRefOid --jq .headRefOid)" = "$expected"
+          if [ "$(gh pr view 2 --repo "$GITHUB_REPOSITORY" --json state --jq .state)" != MERGED ]; then
+            git fetch --no-tags origin main
+            git merge-base --is-ancestor origin/main "$expected"
+            gh pr merge 2 --repo "$GITHUB_REPOSITORY" --merge --match-head-commit "$expected"
+          fi
+          test "$(gh pr view 2 --repo "$GITHUB_REPOSITORY" --json state --jq .state)" = MERGED
+          git fetch --no-tags origin main
+          git diff --exit-code "$expected" origin/main
+      - name: Publish readable lessons prototype
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
+          ## Chalk 0.2.0 - readable, learner-controlled lessons
+
+          Install chalk-20e329d-debug.apk on Android 8.0 or later. It upgrades the previous prototype without deleting saved lessons. Free demo needs no API key.
+
+          Slower handwriting with punctuation pauses; fitted board pages that advance only when you choose; detailed eight-step English/Romanian lessons with worked examples. Live AI now requests detailed explanations and examples within a bounded 4,200-token response.
+
+          App version: 0.2.0 (version code 2).
+          Source: [20e329d](https://github.com/kodji7202-code/whiteboard-tutor/commit/20e329d9273e57eea4716945de47e9946ea1b310)
+          [Implementation PR](https://github.com/kodji7202-code/whiteboard-tutor/pull/2)
+          SHA-256: 3b70d1768cfb2182125b6cc24cf56035a17f3a9f276443070f8f7cc03dc98040
+          This is the exact emulator-tested APK, not a CI rebuild. Its debug signing certificate matches the previous public prototype.
+
+          Linux/KVM Android 14 acceptance passed on these exact bytes: direct 0.1.0 upgrade, fresh no-key demo, all 73 normal-portrait demo pages, 320px portrait diagrams, short-board native input recovery, learner controls, text reflow, history and lifecycle.
+          [Acceptance recording](https://app.devin.ai/sessions/994327c82ce04f7fa954da18241651c6?testRecording=2deec894-4780-4081-b0f5-0d173be4ebfd)
+          New Live AI generation was not repeated (no additional API calls authorized); the previously generated Romanian lesson reopened offline with corrected diagram labels. Audible TTS and live speech transcription remain unverified.
+
+          Verification: 34 Node regression tests, 14 Android JVM tests, Android assembly and lint.
+          No API key is bundled. Enter your own key on the device for Live AI.
+          NOTES
+          gh release create v0.2.0-prototype \
+            distribution/chalk-20e329d-debug.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --target 20e329d9273e57eea4716945de47e9946ea1b310 \
+            --title 'Chalk 0.2.0 - readable lessons' \
+            --prerelease \
+            --notes-file "$RUNNER_TEMP/release-notes.md"
