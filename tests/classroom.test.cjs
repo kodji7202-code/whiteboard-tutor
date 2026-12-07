@@ -91,3 +91,22 @@ test('Back can exit after a pending request fails', () => {
   assert.equal(page.sent.filter(message => message.action === 'exit').length, 1);
   assert.equal(page.history().length, 0);
 });
+
+test('Romanian water words and English water topics select the curated water lesson', () => {
+  for (const question of ['apă', 'APĂ?', 'apa', 'Ciclul apei', 'water cycle', 'rain', 'clouds']) {
+    const page = classroom();
+    page.app.submitNative(question);
+    assert.equal(page.element('lessonTitle').textContent, lessons.en.water.title, question);
+    assert.equal(page.element('question').value, '');
+  }
+});
+
+test('water substrings inside unrelated words do not route or discard the draft', () => {
+  for (const question of ['Explain trains', 'How does the brain work?', 'watermelon']) {
+    const page = classroom();
+    page.app.submitNative(question);
+    assert.equal(page.history().length, 0, question);
+    assert.equal(page.element('question').value, question);
+    assert.match(page.element('toast').textContent, /three curated topics/);
+  }
+});
