@@ -146,12 +146,33 @@ test('making room after a blocked page restores its paused text, not the recover
       Math.max(height,page.element('boardHeading').textContent.length + page.element('boardBody').textContent.length + page.element('boardEquation').textContent.length)}
   });
   page.click('followup');
-  assert.equal(page.element('boardSpaceNotice').classList.contains('hidden'),false);
+  assert.equal(page.element('followupButton').textContent,'Close input');
+  assert.match(page.element('writingState').textContent,/close input or skip/);
   height = 200;
   page.click('followup');
   assert.equal(page.element('boardSpaceNotice').classList.contains('hidden'),true);
   assert.equal(page.element('boardBody').textContent,prefix);
   assert.match(page.element('pauseButton').textContent,/Resume/);
+});
+test('closing question input retains all text revealed before its smaller page fragments', () => {
+  const page = classroom(), lesson = structuredClone(lessons.en.pythagoras);
+  lesson.summary = 'A detailed introduction. '.repeat(18);
+  lesson.steps.forEach(step => { step.diagram = {kind:'none',labels:[]}; });
+  const board = page.element('boardContent');
+  Object.defineProperties(board,{
+    clientHeight:{get:() => page.element('composerArea').classList.contains('hidden') ? 200 : 100},
+    scrollHeight:{get:() => Math.max(board.clientHeight,
+      page.element('boardHeading').textContent.length + page.element('boardBody').textContent.length + page.element('boardEquation').textContent.length)},
+    clientWidth:{value:500},scrollWidth:{value:500}
+  });
+  page.complete(page.start('Explain triangles'),lesson);
+  page.click('next');
+  const original = page.element('boardBody').textContent;
+  page.click('followup');
+  assert.ok(page.element('boardBody').textContent.length < original.length);
+  page.click('followup');
+  assert.equal(page.element('boardBody').textContent,original);
+  assert.equal(page.element('nextButton').textContent,'Next page →');
 });
 test('distinct AI lessons with the same title both remain in history', () => {
   const page = classroom();

@@ -169,9 +169,13 @@
   function rebuildPages() {
     if (screen !== 'lesson' || !lesson) return;
     const anchor = pages[pageIndex], board = $('boardContent');
+    const previous = reflowSnapshot?.page.key === anchor?.key ? reflowSnapshot : null;
     let snapshot = anchor && !anchor.blocked ? {page:anchor,paused,finished,
-      heading:$('boardHeading').textContent,body:$('boardBody').textContent,equation:$('boardEquation').textContent,
-      diagram:$('boardDiagram').children[0]} : reflowSnapshot;
+      heading:Math.max(previous?.heading || 0,symbols($('boardHeading').textContent).length),
+      bodyEnd:Math.max(previous?.bodyEnd || 0,anchor.start + symbols($('boardBody').textContent).length),
+      equationEnd:Math.max(previous?.equationEnd || 0,anchor.start + symbols($('boardEquation').textContent).length),
+      completedEnd:Math.max(previous?.completedEnd || 0,finished ? anchor.end : 0),
+      diagram:$('boardDiagram').children[0] || previous?.diagram} : previous;
     if (snapshot) reflowSnapshot = snapshot;
     $('boardSpaceNotice').classList.add('hidden');
     const fits = board.clientHeight > 0 ? page => {
@@ -191,11 +195,11 @@
     if (snapshot && snapshot.page.key !== page.key) snapshot = null;
     const count = (text,end) => Math.max(0,Math.min(symbols(text).length,end - page.start));
     const progress = snapshot ? {
-      heading:Math.min(symbols(page.title).length,symbols(snapshot.heading).length),
-      body:count(page.body,snapshot.page.start + symbols(snapshot.body).length),
-      equation:count(page.equation,snapshot.page.start + symbols(snapshot.equation).length)
+      heading:Math.min(symbols(page.title).length,snapshot.heading),
+      body:count(page.body,snapshot.bodyEnd),
+      equation:count(page.equation,snapshot.equationEnd)
     } : {};
-    const complete = Boolean(snapshot?.finished && page.end <= snapshot.page.end);
+    const complete = Boolean(snapshot && page.end <= snapshot.completedEnd);
     renderStep({reflow:true,keepSpeech:Boolean(anchor && speaking),progress,complete,
       paused:Boolean(snapshot?.paused || (snapshot?.finished && !complete)),diagram:snapshot?.diagram});
   }
