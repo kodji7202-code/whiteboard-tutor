@@ -6,15 +6,25 @@
     const ro = /^ro\b/i.test(lesson.language);
     function text(key, title, value, kind, stepIndex) {
       const chars = Array.from(value);
+      if (kind === 'equation') {
+        const page = {key,title,kind,stepIndex,start:0,end:chars.length,body:'',equation:value,diagram:null};
+        pages.push({...page,blocked:!fits(page)});
+        return;
+      }
       let start = 0;
       while (start < chars.length) {
-        let low = 1, high = chars.length - start, count = 1;
+        let low = 1, high = chars.length - start, count = 0;
         const page = length => ({key, title, kind, stepIndex, start,
           body:kind === 'equation' ? '' : chars.slice(start,start + length).join(''),
           equation:kind === 'equation' ? chars.slice(start,start + length).join('') : '', diagram:null});
         while (low <= high) {
           const mid = Math.floor((low + high) / 2);
           if (fits(page(mid))) { count = mid; low = mid + 1; } else high = mid - 1;
+        }
+        // No fitting glyph means insufficient viewport space, not hundreds of glyph pages.
+        if (!count) {
+          pages.push({...page(chars.length - start),end:chars.length,blocked:true});
+          break;
         }
         // Prefer word boundaries; never drop whitespace, Unicode characters, or long words.
         if (start + count < chars.length) {
@@ -30,8 +40,11 @@
     lesson.steps.forEach((step,index) => {
       text('body-' + index,step.title,step.body,'body',index);
       if (step.equation) text('equation-' + index,step.title,step.equation,'equation',index);
-      if (step.diagram.kind !== 'none') pages.push({key:'diagram-' + index,title:step.title,
-        kind:'diagram',stepIndex:index,start:0,end:1,body:'',equation:'',diagram:step.diagram});
+      if (step.diagram.kind !== 'none') {
+        const page = {key:'diagram-' + index,title:step.title,
+          kind:'diagram',stepIndex:index,start:0,end:1,body:'',equation:'',diagram:step.diagram};
+        pages.push({...page,blocked:!fits(page)});
+      }
     });
     text('quiz',ro ? 'Încearcă singur' : 'Your turn',lesson.quiz.question,'quiz',lesson.steps.length);
     text('answer',ro ? 'Să verificăm împreună' : 'Let’s work it through',lesson.quiz.answer,'answer',lesson.steps.length);

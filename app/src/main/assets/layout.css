@@ -28,7 +28,7 @@ body { height: 100%; overflow: hidden; display: flex; flex-direction: column; }
 .lesson-title { flex-shrink: 0; font-size: 19px; line-height: 1.15; margin: 0 0 8px; letter-spacing: -.3px; }
 .lesson-summary, .lesson-scroll > .accuracy-note { display: none; }
 .lesson-scroll > .quiz { display: none !important; }
-.whiteboard { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.whiteboard { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
 .whiteboard-top { flex-shrink: 0; padding: 8px 12px; gap: 6px; }
 .whiteboard-bottom { flex-shrink: 0; padding: 8px 12px; }
 .whiteboard-bottom > span:last-child { display: none; }
@@ -38,6 +38,9 @@ body { height: 100%; overflow: hidden; display: flex; flex-direction: column; }
 .board-equation { flex-shrink: 0; font-size: 29px; line-height: 1.4; margin: 8px 0; white-space: pre-wrap; }
 .board-diagram { flex: 1; min-height: 0; }
 .board-diagram svg { width: 100%; height: 100%; max-height: none; margin: 0; overflow: hidden; }
+.board-diagram text { font-size: 26px; }
+.board-space-notice { position: absolute; inset: 0; z-index: 2; padding: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: var(--paper); text-align: center; }
+.board-space-notice p { margin: 0; font: 14px/1.4 sans-serif; }
 .lesson-controls { padding-top: 8px; }
 .lesson-controls .playback { margin: 0 0 3px; gap: 8px; }
 .pause-control { font-size: 12px; }

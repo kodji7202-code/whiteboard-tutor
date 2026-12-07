@@ -109,7 +109,7 @@
       const words = text.split(' '); let line = '', lines = [];
       words.forEach(word => { if ((line + ' ' + word).length > 18 && line) { lines.push(line); line = word; } else line += (line ? ' ' : '') + word; });
       if (line) lines.push(line);
-      lines.forEach((part,i) => t.append(svgElement('tspan',{x,dy:i === 0 ? (lines.length > 1 ? -4 : 0) : 18}, part)));
+      lines.forEach((part,i) => t.append(svgElement('tspan',{x,dy:i === 0 ? (lines.length > 1 ? -4 : 0) : 24}, part)));
       svg.append(t);
     };
     if (diagram.kind === 'triangle') {
@@ -164,13 +164,20 @@
     const anchor = pages[pageIndex], board = $('boardContent'), wasPaused = paused, wasFinished = finished;
     const fits = board.clientHeight > 0 ? page => {
       paintPage(page,true);
-      return board.scrollHeight <= board.clientHeight && board.scrollWidth <= board.clientWidth;
+      if (board.scrollHeight > board.clientHeight || board.scrollWidth > board.clientWidth) return false;
+      if (page.diagram) {
+        const svg = $('boardDiagram').querySelector('svg'), box = svg.getBoundingClientRect(), view = svg.viewBox.baseVal;
+        const scale = Math.min(box.width / view.width,box.height / view.height);
+        const label = svg.querySelector('text');
+        return !label || scale * parseFloat(window.getComputedStyle(label).fontSize) >= 16;
+      }
+      return true;
     } : undefined;
     pages = window.ChalkPresentation.paginate(lesson,fits);
     pageIndex = window.ChalkPresentation.restore(pages,anchor);
     renderStep();
-    if (anchor && wasFinished) { ++run; paintPage(pages[pageIndex],true); readyPage(); }
-    else if (anchor && wasPaused) actions.pause();
+    if (anchor && !anchor.blocked && wasFinished && !pages[pageIndex].blocked) { ++run; paintPage(pages[pageIndex],true); readyPage(); }
+    else if (anchor && !anchor.blocked && wasPaused && !pages[pageIndex].blocked) actions.pause();
   }
   function readyPage() {
     finished = true; paused = false;
@@ -196,6 +203,15 @@
       $('stepDots').append(dot);
     });
     paintPage(page,false);
+    $('boardSpaceNotice').classList.toggle('hidden',!page.blocked);
+    $('closeQuestionButton').classList.toggle('hidden',!askingFollowup);
+    $('readButton').disabled = Boolean(page.blocked);
+    if (page.blocked) {
+      $('pen').classList.add('hidden'); $('pauseButton').disabled = true; $('nextButton').disabled = true;
+      $('nextButton').textContent = 'Needs more room'; $('pauseButton').textContent = '';
+      $('writingState').textContent = 'Make room to continue this page';
+      return;
+    }
     $('boardContent').dir = /^(ar|he|fa|ur)(-|$)/.test(lesson.language) ? 'rtl' : 'auto';
     $('pauseButton').textContent = 'Ⅱ Pause writing'; $('writingState').textContent = '✎ Slowly, one idea at a time';
     if (!(await write($('boardHeading'),page.title,ticket))) return;
@@ -255,9 +271,9 @@
     replay:() => renderStep(),
     pause:() => { if (finished) return; paused = !paused; $('pauseButton').textContent = paused ? '▶ Resume writing' : 'Ⅱ Pause writing'; $('writingState').textContent = paused ? 'Ⅱ Your board is paused' : '✎ Tutor is writing'; $('pen').classList.toggle('hidden',paused); },
     speed:() => { speed = speed === 1 ? 1.5 : speed === 1.5 ? .5 : 1; $('speedButton').textContent = speed + '×'; },
-    next:() => { if (!finished) { ++run; paintPage(pages[pageIndex],true); readyPage(); } else if (pageIndex < pages.length - 1) { pageIndex++; renderStep(); } },
+    next:() => { if (pages[pageIndex].blocked) return; if (!finished) { ++run; paintPage(pages[pageIndex],true); readyPage(); } else if (pageIndex < pages.length - 1) { pageIndex++; renderStep(); } },
     previous:() => { if (pageIndex > 0) { pageIndex--; renderStep(); } },
-    followup:() => { askingFollowup = !askingFollowup; if (!paused && !finished) actions.pause(); $('followupButton').textContent = askingFollowup ? 'More board space' : 'Ask a question'; $('composerArea').classList.toggle('hidden',!askingFollowup); syncComposer(); },
+    followup:() => { askingFollowup = !askingFollowup; if (!paused && !finished && !pages[pageIndex].blocked) actions.pause(); $('followupButton').textContent = askingFollowup ? 'More board space' : 'Ask a question'; $('composerArea').classList.toggle('hidden',!askingFollowup); syncComposer(); },
     answer:() => { $('quizAnswer').classList.toggle('hidden'); },
     read:() => { if (!lesson) return; if (speaking) stopSpeech(); else { const p = pages[pageIndex]; native('speak',{text:`${p.title}. ${p.body} ${p.equation} ${p.diagram ? p.diagram.labels.join('. ') : ''}`.slice(0,3900),language:lesson.language}); } },
     voice:() => native('listen',{language}), connect:() => native('settings'),
