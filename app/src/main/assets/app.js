@@ -223,6 +223,6 @@
   $('language').value = language;
   if (!$('language').value) { language = 'auto'; $('language').value = 'auto'; }
   $('language').addEventListener('change',() => { language = $('language').value; save('chalk.language',language); syncComposer(); toast('Language saved for your next lesson.'); });
-  window.ChalkApp = {receive, navigate:target => { if (['home','library','settings'].includes(target)) actions[target](); }, submitNative:text => { $('question').value = String(text).slice(0,1200); submit(); syncComposer(); }, back:() => { if (screen !== 'home') show('home'); else native('exit'); }};
+  window.ChalkApp = {receive, navigate:target => { if (['home','library','settings'].includes(target)) actions[target](); }, submitNative:text => { $('question').value = String(text).slice(0,1200); submit(); syncComposer(); }, back:() => { if (request) { toast('Your tutor is preparing a lesson. Please wait.'); return; } if (screen !== 'home') show('home'); else native('exit'); }};
   updateConfig(); native('config');
 })();

@@ -69,3 +69,25 @@ test('reopening an identical lesson does not duplicate its saved entry', () => {
   page.complete(page.start('Repeat explanation'), structuredClone(lessons.en.pythagoras));
   assert.equal(page.history().length, 1);
 });
+
+test('Back waits for a pending Home request so its completed lesson is saved', () => {
+  const page = classroom();
+  const request = page.start('Explain triangles');
+  page.app.back();
+  assert.equal(page.sent.filter(message => message.action === 'exit').length, 0);
+  assert.match(page.element('toast').textContent, /preparing a lesson/);
+  page.complete(request, lessons.en.pythagoras);
+  assert.equal(page.history().length, 1);
+  page.app.back(); // Lesson to Home.
+  page.app.back(); // Home can now exit normally.
+  assert.equal(page.sent.filter(message => message.action === 'exit').length, 1);
+});
+
+test('Back can exit after a pending request fails', () => {
+  const page = classroom();
+  const request = page.start('Explain triangles');
+  page.app.receive({type:'lessonError', data:{id:request.id, message:'Offline'}});
+  page.app.back();
+  assert.equal(page.sent.filter(message => message.action === 'exit').length, 1);
+  assert.equal(page.history().length, 0);
+});
