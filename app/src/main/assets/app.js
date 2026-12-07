@@ -135,7 +135,8 @@
       });
       const height = Math.max(64,...nodes.map(item => item.lines.length * 30 + 24));
       const top = 16 + height / 2, bottom = top + height + 54;
-      const points = n === 2 ? [[96,top],[310,top]] : n === 3 ? [[96,top],[310,top],[203,bottom]] : [[96,top],[310,top],[310,bottom],[96,bottom]];
+      // A 24-unit gutter keeps captions above 16 CSS px even on a 320px phone.
+      const points = n === 2 ? [[96,top],[280,top]] : n === 3 ? [[96,top],[280,top],[188,bottom]] : [[96,top],[280,top],[280,bottom],[96,bottom]];
       for (let i = 0; i < n - (diagram.kind === 'cycle' ? 0 : 1); i++) {
         const from = points[i], to = points[(i + 1) % n], dx = to[0] - from[0], dy = to[1] - from[1], length = Math.hypot(dx,dy), ux = dx/length, uy = dy/length;
         const edge = Math.min(80 / Math.abs(ux),height / 2 / Math.abs(uy));
