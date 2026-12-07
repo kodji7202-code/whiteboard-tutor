@@ -229,13 +229,12 @@
       $('stepDots').append(dot);
     });
     paintPage(page,false);
-    $('boardSpaceNotice').classList.toggle('hidden',!page.blocked);
-    $('closeQuestionButton').classList.toggle('hidden',!askingFollowup);
+    $('boardSpaceNotice').classList.toggle('hidden',!page.blocked || $('boardContent').clientHeight < 32);
     updateSpeechButton();
     if (page.blocked) {
       $('pen').classList.add('hidden'); $('pauseButton').disabled = true; $('nextButton').disabled = pageIndex === pages.length - 1;
       $('nextButton').textContent = 'Skip this page →'; $('pauseButton').textContent = '';
-      $('writingState').textContent = 'Make room to continue this page';
+      $('writingState').textContent = askingFollowup ? 'Needs room: close input or skip' : 'Needs room: use a taller view or skip';
       return;
     }
     $('boardContent').dir = /^(ar|he|fa|ur)(-|$)/.test(lesson.language) ? 'rtl' : 'auto';
@@ -307,7 +306,7 @@
     speed:() => { speed = speed === 1 ? 1.5 : speed === 1.5 ? .5 : 1; $('speedButton').textContent = speed + '×'; },
     next:() => { if (pages[pageIndex].blocked) { if (pageIndex < pages.length - 1) { pageIndex++; renderStep(); } return; } if (!finished) { ++run; paintPage(pages[pageIndex],true); readyPage(); } else if (pageIndex < pages.length - 1) { pageIndex++; renderStep(); } },
     previous:() => { if (pageIndex > 0) { pageIndex--; renderStep(); } },
-    followup:() => { askingFollowup = !askingFollowup; if (!paused && !finished && !pages[pageIndex].blocked) actions.pause(); $('followupButton').textContent = askingFollowup ? 'More board space' : 'Ask a question'; $('composerArea').classList.toggle('hidden',!askingFollowup); syncComposer(); rebuildPages(); },
+    followup:() => { askingFollowup = !askingFollowup; if (!paused && !finished && !pages[pageIndex].blocked) actions.pause(); $('followupButton').textContent = askingFollowup ? 'Close input' : 'Ask a question'; $('composerArea').classList.toggle('hidden',!askingFollowup); syncComposer(); rebuildPages(); },
     answer:() => { $('quizAnswer').classList.toggle('hidden'); },
     read:() => { if (!lesson) return; if (speaking) stopSpeech(); else { const p = pages[pageIndex]; native('speak',{text:`${p.title}. ${p.body} ${p.equation} ${p.diagram ? p.diagram.labels.join('. ') : ''}`.slice(0,3900),language:lesson.language}); } },
     voice:() => native('listen',{language}), connect:() => native('settings'),
