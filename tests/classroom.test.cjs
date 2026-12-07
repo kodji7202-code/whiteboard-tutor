@@ -14,7 +14,7 @@ function classroom() {
       this.id = id; this.value = ''; this.textContent = ''; this.children = []; this.style = {};
       const classes = new Set();
       this.classList = {
-        add: name => classes.add(name), remove: name => classes.delete(name),
+        add: name => classes.add(name), remove: name => classes.delete(name), contains: name => classes.has(name),
         toggle: (name, on = !classes.has(name)) => on ? classes.add(name) : classes.delete(name)
       };
     }
@@ -73,6 +73,25 @@ test('lesson boards hide question entry until explicitly requested, without remo
   assert.equal(page.sent.findLast(message => message.action === 'composer').visible,true);
   page.app.back();
   assert.equal(page.sent.findLast(message => message.action === 'composer').visible,true);
+});
+test('opening follow-up input immediately refits the board even without a window resize', () => {
+  const page = classroom(), lesson = structuredClone(lessons.en.pythagoras);
+  lesson.summary = 'A detailed introduction. '.repeat(18);
+  lesson.steps.forEach(step => { step.diagram = {kind:'none',labels:[]}; });
+  page.complete(page.start('Explain triangles'),lesson);
+  page.click('next');
+  const before = Number(page.element('stepLabel').textContent.split('/')[1]);
+  const board = page.element('boardContent');
+  Object.defineProperties(board,{
+    clientHeight:{get:() => page.element('composerArea').classList.contains('hidden') ? 200 : 100},
+    scrollHeight:{get:() => Math.max(board.clientHeight,
+      page.element('boardHeading').textContent.length + page.element('boardBody').textContent.length + page.element('boardEquation').textContent.length)},
+    clientWidth:{value:500}, scrollWidth:{value:500}
+  });
+  page.click('followup');
+  const after = Number(page.element('stepLabel').textContent.split('/')[1]);
+  assert.ok(after > before,'smaller board needs more pages');
+  assert.ok(board.scrollHeight <= board.clientHeight,'restored visible text fits immediately');
 });
 test('distinct AI lessons with the same title both remain in history', () => {
   const page = classroom();

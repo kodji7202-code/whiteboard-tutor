@@ -273,7 +273,7 @@
     speed:() => { speed = speed === 1 ? 1.5 : speed === 1.5 ? .5 : 1; $('speedButton').textContent = speed + '×'; },
     next:() => { if (pages[pageIndex].blocked) return; if (!finished) { ++run; paintPage(pages[pageIndex],true); readyPage(); } else if (pageIndex < pages.length - 1) { pageIndex++; renderStep(); } },
     previous:() => { if (pageIndex > 0) { pageIndex--; renderStep(); } },
-    followup:() => { askingFollowup = !askingFollowup; if (!paused && !finished && !pages[pageIndex].blocked) actions.pause(); $('followupButton').textContent = askingFollowup ? 'More board space' : 'Ask a question'; $('composerArea').classList.toggle('hidden',!askingFollowup); syncComposer(); },
+    followup:() => { askingFollowup = !askingFollowup; if (!paused && !finished && !pages[pageIndex].blocked) actions.pause(); $('followupButton').textContent = askingFollowup ? 'More board space' : 'Ask a question'; $('composerArea').classList.toggle('hidden',!askingFollowup); syncComposer(); rebuildPages(); },
     answer:() => { $('quizAnswer').classList.toggle('hidden'); },
     read:() => { if (!lesson) return; if (speaking) stopSpeech(); else { const p = pages[pageIndex]; native('speak',{text:`${p.title}. ${p.body} ${p.equation} ${p.diagram ? p.diagram.labels.join('. ') : ''}`.slice(0,3900),language:lesson.language}); } },
     voice:() => native('listen',{language}), connect:() => native('settings'),
@@ -292,7 +292,9 @@
   if (!$('language').value) { language = 'auto'; $('language').value = 'auto'; }
   $('language').addEventListener('change',() => { language = $('language').value; save('chalk.language',language); syncComposer(); toast('Language saved for your next lesson.'); });
   window.ChalkApp = {receive, navigate:target => { if (['home','library','settings'].includes(target)) actions[target](); }, submitNative:text => { $('question').value = String(text).slice(0,1200); submit(); syncComposer(); }, back:() => { if (request) { toast('Your tutor is preparing a lesson. Please wait.'); return; } if (screen !== 'home') show('home'); else native('exit'); }};
-  if (window.addEventListener) window.addEventListener('resize',() => { clearTimeout(resizeTimer); resizeTimer = setTimeout(rebuildPages,150); });
+  function scheduleFit() { clearTimeout(resizeTimer); resizeTimer = setTimeout(rebuildPages,150); }
+  if (window.addEventListener) window.addEventListener('resize',scheduleFit);
+  if (window.ResizeObserver) new window.ResizeObserver(scheduleFit).observe($('boardContent'));
   if (document.fonts) document.fonts.ready.then(rebuildPages);
   updateConfig(); native('config');
 })();
