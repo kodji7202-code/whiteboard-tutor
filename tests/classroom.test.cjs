@@ -74,6 +74,19 @@ test('lesson boards hide question entry until explicitly requested, without remo
   page.app.back();
   assert.equal(page.sent.findLast(message => message.action === 'composer').visible,true);
 });
+test('native Close recovers question input without a reachable WebView control and keeps the draft', () => {
+  const page = classroom();
+  page.app.receive({type:'config',data:{nativeComposer:true,hasKey:true}});
+  page.complete(page.start('Explain triangles'),lessons.en.pythagoras);
+  page.click('followup');
+  page.element('question').value = 'Keep this question';
+  assert.equal(page.sent.findLast(message => message.action === 'composer').visible,true);
+  page.app.closeInput();
+  assert.equal(page.sent.findLast(message => message.action === 'composer').visible,false);
+  assert.equal(page.element('question').value,'Keep this question');
+  page.app.closeInput();
+  assert.equal(page.sent.findLast(message => message.action === 'composer').visible,false);
+});
 test('opening follow-up input immediately refits the board even without a window resize', () => {
   const page = classroom(), lesson = structuredClone(lessons.en.pythagoras);
   lesson.summary = 'A detailed introduction. '.repeat(18);

@@ -55,7 +55,20 @@
     const exact = pages.findIndex(page => page.key === anchor.key && page.start <= anchor.start && page.end > anchor.start);
     return exact >= 0 ? exact : Math.max(0,pages.findIndex(page => page.key === anchor.key));
   }
+  function wrapLabel(text, measure, width) {
+    const lines = []; let line = '';
+    for (const word of text.trim().split(/\s+/u)) {
+      if (line && measure(line + ' ' + word) <= width) { line += ' ' + word; continue; }
+      if (line) { lines.push(line); line = ''; }
+      for (const char of Array.from(word)) {
+        if (line && measure(line + char) > width) { lines.push(line); line = ''; }
+        line += char;
+      }
+    }
+    if (line) lines.push(line);
+    return lines;
+  }
   const writingDelay = char => /[.!?;:]/u.test(char) ? 420 : char === ',' ? 220 : 95;
-  const api = {paginate, restore, writingDelay};
+  const api = {paginate, restore, writingDelay, wrapLabel};
   if (typeof module !== 'undefined') module.exports = api; else root.ChalkPresentation = api;
 })(typeof window !== 'undefined' ? window : globalThis);

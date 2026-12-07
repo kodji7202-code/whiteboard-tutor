@@ -21,11 +21,11 @@ import org.json.JSONObject;
 
 /** Native input stays drawable/focusable while the WebView repaints after IME resize. */
 final class ClassroomControls extends LinearLayout {
-    interface Actions { void submit(String question); void listen(String language); void navigate(String screen); }
+    interface Actions { void submit(String question); void listen(String language); void navigate(String screen); void closeInput(); }
     private static final int PAPER = Color.rgb(246,245,239), GREEN = Color.rgb(56,107,83), MUTED = Color.rgb(114,122,112);
     private final LinearLayout composer;
     private final EditText question;
-    private final Button send, microphone;
+    private final Button send, microphone, closeInput;
     private final TextView caption;
     private final TextView[] labels = new TextView[3], icons = new TextView[3];
     private String language = "auto";
@@ -35,6 +35,10 @@ final class ClassroomControls extends LinearLayout {
         composer = new LinearLayout(context); composer.setOrientation(VERTICAL); composer.setPadding(dp(20),dp(10),dp(20),dp(8));
         LinearLayout row = new LinearLayout(context); row.setGravity(Gravity.CENTER_VERTICAL); row.setPadding(dp(7),dp(6),dp(7),dp(6));
         row.setBackground(shape(Color.rgb(255,254,250), 17, Color.rgb(212,217,203)));
+        closeInput = button("Close", "Close question input", false);
+        closeInput.setVisibility(GONE);
+        closeInput.setOnClickListener(v -> { hideKeyboard(); actions.closeInput(); });
+        row.addView(closeInput, new LayoutParams(dp(42),dp(42)));
         microphone = button("Mic", "Speak a question", false);
         microphone.setOnClickListener(v -> { hideKeyboard(); actions.listen(language); });
         row.addView(microphone, new LayoutParams(dp(42),dp(42)));
@@ -73,6 +77,7 @@ final class ClassroomControls extends LinearLayout {
         boolean visible = state.optBoolean("visible", true);
         if (!visible && composer.getVisibility() == VISIBLE) hideKeyboard();
         composer.setVisibility(visible ? VISIBLE : GONE);
+        closeInput.setVisibility(visible && state.optString("screen").equals("lesson") ? VISIBLE : GONE);
         question.setHint(state.optString("placeholder", "What are you curious about?"));
         caption.setText(state.optString("caption")); language = state.optString("language", "auto");
         boolean enabled = !state.optBoolean("busy"); send.setEnabled(enabled); microphone.setEnabled(enabled); question.setEnabled(enabled);

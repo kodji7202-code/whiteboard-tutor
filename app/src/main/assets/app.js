@@ -108,6 +108,8 @@
   function diagramView(diagram) {
     if (diagram.kind === 'none') return null;
     const svg = svgElement('svg', {viewBox:'0 0 300 190', role:'img', 'aria-label':diagram.labels.join(' → ')});
+    // Measure labels in the live SVG so wrapping uses the actual font, not character counts.
+    $('boardDiagram').append(svg);
     const path = (d, cls = '') => svg.append(svgElement('path',{d, class:cls}));
     const label = (x,y,text) => {
       const t = svgElement('text',{x,y,'text-anchor':'middle'});
@@ -122,15 +124,30 @@
       label(32,85,diagram.labels[0]); label(155,174,diagram.labels[1]); label(183,64,diagram.labels[2]);
     } else {
       const n = diagram.labels.length;
-      let points;
-      if (diagram.kind === 'cycle') points = n === 2 ? [[75,88],[225,88]] : n === 3 ? [[150,32],[237,145],[63,145]] : [[75,40],[225,40],[225,145],[75,145]];
-      else points = n === 2 ? [[75,90],[225,90]] : n === 3 ? [[70,36],[227,90],[70,145]] : [[75,40],[225,40],[225,145],[75,145]];
+      const nodes = diagram.labels.map(text => {
+        const node = svgElement('text',{'text-anchor':'middle','dominant-baseline':'middle'}); svg.append(node);
+        const lines = window.ChalkPresentation.wrapLabel(text, part => {
+          node.textContent = part;
+          return typeof node.getComputedTextLength === 'function' ? node.getComputedTextLength() : symbols(part).length * 14;
+        },136);
+        node.replaceChildren();
+        return {node,lines};
+      });
+      const height = Math.max(64,...nodes.map(item => item.lines.length * 30 + 24));
+      const top = 16 + height / 2, bottom = top + height + 54;
+      const points = n === 2 ? [[96,top],[310,top]] : n === 3 ? [[96,top],[310,top],[203,bottom]] : [[96,top],[310,top],[310,bottom],[96,bottom]];
       for (let i = 0; i < n - (diagram.kind === 'cycle' ? 0 : 1); i++) {
         const from = points[i], to = points[(i + 1) % n], dx = to[0] - from[0], dy = to[1] - from[1], length = Math.hypot(dx,dy), ux = dx/length, uy = dy/length;
-        const x1 = from[0] + ux*46, y1 = from[1] + uy*25, x2 = to[0] - ux*50, y2 = to[1] - uy*29;
+        const edge = Math.min(80 / Math.abs(ux),height / 2 / Math.abs(uy));
+        const x1 = from[0] + ux*(edge+4), y1 = from[1] + uy*(edge+4), x2 = to[0] - ux*(edge+8), y2 = to[1] - uy*(edge+8);
         path(`M${x1} ${y1} L${x2} ${y2} M${x2 - ux*7 - uy*4} ${y2 - uy*7 + ux*4} L${x2} ${y2} L${x2 - ux*7 + uy*4} ${y2 - uy*7 - ux*4}`, 'arrow');
       }
-      points.forEach(([x,y],i) => { svg.append(svgElement('rect',{x:x-50,y:y-24,width:100,height:48,rx:10})); label(x,y+6,diagram.labels[i]); });
+      points.forEach(([x,y],i) => {
+        const {node,lines} = nodes[i];
+        svg.append(svgElement('rect',{x:x-80,y:y-height/2,width:160,height,rx:10}));
+        lines.forEach((part,line) => node.append(svgElement('tspan',{x,y:y + (line - (lines.length-1)/2) * 30},part)));
+        svg.append(node);
+      });
     }
     return svg;
   }
@@ -324,7 +341,7 @@
   $('language').value = language;
   if (!$('language').value) { language = 'auto'; $('language').value = 'auto'; }
   $('language').addEventListener('change',() => { language = $('language').value; save('chalk.language',language); syncComposer(); toast('Language saved for your next lesson.'); });
-  window.ChalkApp = {receive, navigate:target => { if (['home','library','settings'].includes(target)) actions[target](); }, submitNative:text => { $('question').value = String(text).slice(0,1200); submit(); syncComposer(); }, back:() => { if (request) { toast('Your tutor is preparing a lesson. Please wait.'); return; } if (screen !== 'home') show('home'); else native('exit'); }};
+  window.ChalkApp = {receive, closeInput:() => { if (screen === 'lesson' && askingFollowup) actions.followup(); }, navigate:target => { if (['home','library','settings'].includes(target)) actions[target](); }, submitNative:text => { $('question').value = String(text).slice(0,1200); submit(); syncComposer(); }, back:() => { if (request) { toast('Your tutor is preparing a lesson. Please wait.'); return; } if (screen !== 'home') show('home'); else native('exit'); }};
   function scheduleFit() { clearTimeout(resizeTimer); resizeTimer = setTimeout(rebuildPages,150); }
   if (window.addEventListener) window.addEventListener('resize',scheduleFit);
   if (window.ResizeObserver) new window.ResizeObserver(scheduleFit).observe($('boardContent'));

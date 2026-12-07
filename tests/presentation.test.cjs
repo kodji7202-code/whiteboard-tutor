@@ -1,7 +1,15 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {paginate,restore,writingDelay} = require('../app/src/main/assets/presentation.js');
+const {paginate,restore,writingDelay,wrapLabel} = require('../app/src/main/assets/presentation.js');
 const lessons = require('../app/src/main/assets/lessons.js');
+test('diagram captions wrap by measured width, including Romanian and long Unicode words', () => {
+  const measure = text => Array.from(text).reduce((width,char) => width + (char === 'W' ? 22 : 12),0);
+  for (const text of ['Aceeași operație','Fracție echivalentă','WWWWWWWWWWWWWWWWWWWWWW','î'.repeat(70)]) {
+    const lines = wrapLabel(text,measure,136);
+    assert.equal(lines.join('').replace(/\s/gu,''),text.replace(/\s/gu,''));
+    assert.ok(lines.every(line => measure(line) <= 136));
+  }
+});
 test('default handwriting gives a short explanation real reading time and punctuation pauses', () => {
   const explanation = 'A square with sides 3 units long has an area of 3 × 3 = 9 square units. We compare the areas, not just the lengths. Take your time to picture it.';
   const duration = Array.from(explanation).reduce((sum,char) => sum + writingDelay(char),0);
