@@ -1,0 +1,50 @@
+name: Publish tested APK
+
+on:
+  push:
+    branches: [devin/publish-tested-apk]
+    paths:
+      - .github/workflows/publish-tested-apk.yml
+      - distribution/chalk-78dfd4a-debug.apk
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the exact emulator-tested APK
+        run: |
+          echo '0d8bf5c31cc1a71f87d3e54a9cf729bf79ae5136d285ab1e7ef6444de363137b  distribution/chalk-78dfd4a-debug.apk' | sha256sum --check --strict
+      - name: Publish the prototype release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
+          ## Chalk Android prototype
+
+          Install chalk-78dfd4a-debug.apk on Android 8.0 or later. Free demo mode needs no API key.
+
+          This is the exact build validated on an Android 14 emulator, not a newly signed CI rebuild.
+          Source: 78dfd4aaba40d2482f64027af32d0a7c22d2df11
+          SHA-256: 0d8bf5c31cc1a71f87d3e54a9cf729bf79ae5136d285ab1e7ef6444de363137b
+
+          Demo whiteboard, native input/navigation, quiz, history, and keyboard-transition acceptance passed.
+          Live AI, audible text-to-speech, and successful speech transcription remain unverified.
+          API keys are not bundled. This private-use prototype supports entering your own key on the device.
+
+          [Emulator test recording](https://app.devin.ai/sessions/994327c82ce04f7fa954da18241651c6?testRecording=e8629906-d9f1-40db-b208-4a01ab36c62f)
+          NOTES
+          gh release create v0.1.0-prototype \
+            distribution/chalk-78dfd4a-debug.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --target 78dfd4aaba40d2482f64027af32d0a7c22d2df11 \
+            --title 'Chalk Android prototype' \
+            --prerelease \
+            --notes-file "$RUNNER_TEMP/release-notes.md"
