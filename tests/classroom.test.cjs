@@ -93,6 +93,22 @@ test('opening follow-up input immediately refits the board even without a window
   assert.ok(after > before,'smaller board needs more pages');
   assert.ok(board.scrollHeight <= board.clientHeight,'restored visible text fits immediately');
 });
+test('a page needing more space can be skipped without exposing clipped content', () => {
+  const page = classroom(), lesson = structuredClone(lessons.en.pythagoras);
+  lesson.steps.forEach(step => { step.diagram = {kind:'none',labels:[]}; });
+  page.complete(page.start('Explain triangles'),lesson);
+  const board = page.element('boardContent');
+  Object.defineProperties(board,{
+    clientHeight:{value:1},scrollHeight:{value:2},clientWidth:{value:100},scrollWidth:{value:100}
+  });
+  page.click('followup');
+  assert.equal(page.element('nextButton').textContent,'Skip this page →');
+  assert.equal(page.element('nextButton').disabled,false);
+  assert.equal(page.element('boardBody').textContent,'');
+  page.click('next');
+  assert.match(page.element('stepLabel').textContent,/PAGE 2 /);
+  assert.equal(page.element('boardBody').textContent,'');
+});
 test('distinct AI lessons with the same title both remain in history', () => {
   const page = classroom();
   const first = structuredClone(lessons.en.pythagoras);

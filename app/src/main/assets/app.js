@@ -207,8 +207,8 @@
     $('closeQuestionButton').classList.toggle('hidden',!askingFollowup);
     $('readButton').disabled = Boolean(page.blocked);
     if (page.blocked) {
-      $('pen').classList.add('hidden'); $('pauseButton').disabled = true; $('nextButton').disabled = true;
-      $('nextButton').textContent = 'Needs more room'; $('pauseButton').textContent = '';
+      $('pen').classList.add('hidden'); $('pauseButton').disabled = true; $('nextButton').disabled = pageIndex === pages.length - 1;
+      $('nextButton').textContent = 'Skip this page →'; $('pauseButton').textContent = '';
       $('writingState').textContent = 'Make room to continue this page';
       return;
     }
@@ -271,7 +271,7 @@
     replay:() => renderStep(),
     pause:() => { if (finished) return; paused = !paused; $('pauseButton').textContent = paused ? '▶ Resume writing' : 'Ⅱ Pause writing'; $('writingState').textContent = paused ? 'Ⅱ Your board is paused' : '✎ Tutor is writing'; $('pen').classList.toggle('hidden',paused); },
     speed:() => { speed = speed === 1 ? 1.5 : speed === 1.5 ? .5 : 1; $('speedButton').textContent = speed + '×'; },
-    next:() => { if (pages[pageIndex].blocked) return; if (!finished) { ++run; paintPage(pages[pageIndex],true); readyPage(); } else if (pageIndex < pages.length - 1) { pageIndex++; renderStep(); } },
+    next:() => { if (pages[pageIndex].blocked) { if (pageIndex < pages.length - 1) { pageIndex++; renderStep(); } return; } if (!finished) { ++run; paintPage(pages[pageIndex],true); readyPage(); } else if (pageIndex < pages.length - 1) { pageIndex++; renderStep(); } },
     previous:() => { if (pageIndex > 0) { pageIndex--; renderStep(); } },
     followup:() => { askingFollowup = !askingFollowup; if (!paused && !finished && !pages[pageIndex].blocked) actions.pause(); $('followupButton').textContent = askingFollowup ? 'More board space' : 'Ask a question'; $('composerArea').classList.toggle('hidden',!askingFollowup); syncComposer(); rebuildPages(); },
     answer:() => { $('quizAnswer').classList.toggle('hidden'); },
