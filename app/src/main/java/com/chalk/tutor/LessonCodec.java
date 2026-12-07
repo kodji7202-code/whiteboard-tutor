@@ -21,7 +21,7 @@ final class LessonCodec {
     static JSONObject validate(JSONObject lesson) throws Exception {
         field(lesson, "title", 100); field(lesson, "language", 40); field(lesson, "summary", 500);
         JSONArray steps = lesson.getJSONArray("steps");
-        if (steps.length() < 1 || steps.length() > 5) throw new IllegalArgumentException("A lesson needs 1–5 steps.");
+        if (steps.length() < 1 || steps.length() > 8) throw new IllegalArgumentException("A lesson needs 1–8 steps.");
         for (int i = 0; i < steps.length(); i++) {
             JSONObject step = steps.getJSONObject(i); field(step, "title", 100); field(step, "body", 900); field(step, "equation", 180);
             JSONObject diagram = step.getJSONObject("diagram"); String kind = diagram.getString("kind");

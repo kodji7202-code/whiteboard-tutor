@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="layout.css">
   <script defer src="lessons.js"></script>
+  <script defer src="presentation.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -49,8 +50,8 @@
     <p class="accuracy-note">A learning companion, not an authority. Check important facts.</p>
     </div>
     <div class="lesson-controls">
-      <div class="playback"><button class="round-control" data-action="replay" aria-label="Replay this step">↺</button><button id="pauseButton" data-action="pause" class="pause-control">Ⅱ Pause writing</button><button id="nextButton" data-action="next" class="next-control">Next step →</button></div>
-      <button id="readButton" data-action="read" class="read-button"><span>◖))</span> Read this step aloud</button>
+      <div class="playback"><button id="previousButton" class="round-control" data-action="previous" aria-label="Previous board page">←</button><button id="pauseButton" data-action="pause" class="pause-control">Ⅱ Pause writing</button><button id="nextButton" data-action="next" class="next-control">Next page →</button></div>
+      <div class="lesson-tools"><button data-action="replay" class="text-button">↺ Replay</button><button id="readButton" data-action="read" class="text-button">Read aloud</button><button id="followupButton" data-action="followup" class="text-button">Ask a question</button></div>
     </div>
   </main>
 
@@ -59,7 +60,7 @@
   <main id="settings" class="screen"><div class="eyebrow">MAKE YOURSELF AT HOME</div><h1>Your tutor.<br><em>Your pace.</em></h1>
     <section class="settings-card"><h2>Classroom mode</h2><div class="segmented"><button id="demoMode" data-action="demoMode" class="selected">Free demo</button><button id="liveMode" data-action="liveMode">Live AI</button></div><p id="connectionText">Demo lessons never call an API.</p><button class="primary wide" data-action="connect">Connect OpenAI key →</button><p class="fine-print">Your key stays encrypted on this device. Personal prototype only; never share a key with other testers.</p></section>
     <section class="settings-card"><h2>Lesson language</h2><label for="language">Explain and listen in</label><select id="language"><option value="auto">Match my question</option><option value="ro">Română</option><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="pt">Português</option><option value="ar">العربية</option><option value="hi">हिन्दी</option><option value="ja">日本語</option><option value="zh">中文</option><option value="ko">한국어</option><option value="uk">Українська</option></select><p class="fine-print">Live lessons can follow any language in your question. Demos are available in English and Romanian. Voice depends on voices and recognition installed on your phone.</p></section>
-    <section class="settings-card"><h2>Small footprint. Clear limits.</h2><div class="usage-line"><span>AI attempts today</span><strong id="usage">0 / 20</strong></div><div class="usage-line"><span>Tutor model</span><strong>GPT-6 Luna</strong></div><p>At most 2,400 output tokens per request. No background calls or automatic retries. This device limit is not an OpenAI spending cap.</p><p class="fine-print">Voice is tap-to-talk with Android recognition and text-to-speech, not a continuous realtime conversation. Your speech provider may need internet. Typed questions go to OpenAI only in Live AI mode. Lesson history stays on this device.</p></section>
+    <section class="settings-card"><h2>Small footprint. Clear limits.</h2><div class="usage-line"><span>AI attempts today</span><strong id="usage">0 / 20</strong></div><div class="usage-line"><span>Tutor model</span><strong>GPT-6 Luna</strong></div><p>At most 4,200 output tokens per request for detailed lessons and worked examples. No background calls or automatic retries. This device limit is not an OpenAI spending cap.</p><p class="fine-print">Voice is tap-to-talk with Android recognition and text-to-speech, not a continuous realtime conversation. Your speech provider may need internet. Typed questions go to OpenAI only in Live AI mode. Lesson history stays on this device.</p></section>
     <div class="about">chalk. <span>0.1 · an early, curious prototype</span></div>
   </main>
 

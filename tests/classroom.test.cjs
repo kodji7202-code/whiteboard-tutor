@@ -35,7 +35,7 @@ function classroom() {
     querySelectorAll: () => ['home', 'lesson', 'library', 'settings'].map(element),
     addEventListener: (name, handler) => events.set(name, handler)
   };
-  const window = {ChalkLessons:lessons, ChalkNative:{send:json => sent.push(JSON.parse(json))}, confirm:() => true};
+  const window = {ChalkLessons:lessons, ChalkPresentation:require('../app/src/main/assets/presentation.js'), ChalkNative:{send:json => sent.push(JSON.parse(json))}, confirm:() => true};
   vm.runInNewContext(source, {
     document, window, localStorage:{getItem:key => storage.get(key) ?? null, setItem:(key, value) => storage.set(key, value)},
     navigator:{language:'en-US'}, setTimeout:() => 0, clearTimeout:() => {}
@@ -48,9 +48,32 @@ function classroom() {
     return sent.findLast(message => message.action === 'ask');
   };
   const complete = (request, lesson) => app.receive({type:'lesson', data:{id:request.id, lesson}});
-  return {app, element, sent, start, complete, history:() => JSON.parse(storage.get('chalk.history') || '[]')};
+  return {app, element, sent, start, complete, click, history:() => JSON.parse(storage.get('chalk.history') || '[]')};
 }
 
+test('finishing the handwriting never skips a page; forward and back remain learner controlled', () => {
+  const page = classroom();
+  page.complete(page.start('Explain triangles'),lessons.en.pythagoras);
+  const firstLabel = page.element('stepLabel').textContent;
+  page.click('next');
+  assert.equal(page.element('stepLabel').textContent,firstLabel);
+  assert.equal(page.element('boardHeading').textContent,lessons.en.pythagoras.title);
+  assert.equal(page.element('nextButton').textContent,'Next page →');
+  page.click('next');
+  assert.match(page.element('stepLabel').textContent,/PAGE 2 /);
+  page.click('previous');
+  assert.equal(page.element('stepLabel').textContent,firstLabel);
+});
+test('lesson boards hide question entry until explicitly requested, without removing native navigation', () => {
+  const page = classroom();
+  page.app.receive({type:'config',data:{nativeComposer:true,hasKey:true}});
+  page.complete(page.start('Explain triangles'),lessons.en.pythagoras);
+  assert.equal(page.sent.findLast(message => message.action === 'composer').visible,false);
+  page.click('followup');
+  assert.equal(page.sent.findLast(message => message.action === 'composer').visible,true);
+  page.app.back();
+  assert.equal(page.sent.findLast(message => message.action === 'composer').visible,true);
+});
 test('distinct AI lessons with the same title both remain in history', () => {
   const page = classroom();
   const first = structuredClone(lessons.en.pythagoras);

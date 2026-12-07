@@ -9,26 +9,28 @@
   };
   const safeRead = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
   const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { toast('Device storage is full. This lesson was not saved.'); } };
-  let screen = 'home', lesson = null, source = 'demo', stepIndex = 0, mode = 'demo';
+  let screen = 'home', lesson = null, source = 'demo', mode = 'demo';
   let language = safeRead('chalk.language', 'auto');
   let config = {hasKey:false, requests:0, limit:20}, speaking = false;
   let history = safeRead('chalk.history', []);
   if (!Array.isArray(history)) history = [];
   history = history.filter(item => item && item.lesson && Array.isArray(item.lesson.steps)).slice(0, 10);
   let run = 0, paused = false, finished = false, speed = 1, request = null, timer;
+  let pages = [], pageIndex = 0, askingFollowup = false, resizeTimer;
   const symbols = Array.from;
   function toast(message) { $('toast').textContent = message; $('toast').classList.remove('hidden'); clearTimeout(timer); timer = setTimeout(() => $('toast').classList.add('hidden'), 6500); }
   function show(target) {
     if (request) { toast('Your tutor is preparing a lesson. Please wait.'); return; }
     if (target !== 'lesson') { ++run; stopSpeech(); }
     screen = target;
+    document.body.classList.toggle('teaching', target === 'lesson');
     document.querySelectorAll('.screen').forEach(node => node.classList.toggle('active', node.id === target));
     ['Home','Library','Settings'].forEach(name => $('nav' + name).classList.toggle('active', target === name.toLowerCase() || (name === 'Home' && target === 'lesson')));
-    $('composerArea').classList.toggle('hidden', !['home','lesson'].includes(target));
+    $('composerArea').classList.toggle('hidden', target !== 'home' && !(target === 'lesson' && askingFollowup));
     $('contextHint').classList.toggle('hidden', target !== 'lesson');
     updateConfig();
     if (target === 'library') renderHistory();
-    if (target === 'lesson' && lesson) renderStep();
+    if (target === 'lesson' && lesson) rebuildPages();
     (target === 'lesson' ? $('lessonScroll') : $(target)).scrollTop = 0;
   }
   function updateConfig() {
@@ -43,19 +45,21 @@
     syncComposer();
   }
   function syncComposer() {
-    if (config.nativeComposer) native('composer', {visible:['home','lesson'].includes(screen), screen, language, busy:Boolean(request), placeholder:$('question').placeholder, caption:$('composerCaption').textContent});
+    if (config.nativeComposer) native('composer', {visible:screen === 'home' || (screen === 'lesson' && askingFollowup), screen, language, busy:Boolean(request), placeholder:$('question').placeholder, caption:$('composerCaption').textContent});
   }
   function clearQuestion() {
     $('question').value = '';
     if (config.nativeComposer) native('clearQuestion');
   }
   function validLesson(value) {
-    if (!value || typeof value.title !== 'string' || typeof value.summary !== 'string' || typeof value.language !== 'string' || !Array.isArray(value.steps) || value.steps.length < 1 || value.steps.length > 5 || !value.quiz || typeof value.quiz.question !== 'string' || typeof value.quiz.answer !== 'string') return false;
+    if (!value || typeof value.title !== 'string' || typeof value.summary !== 'string' || typeof value.language !== 'string' || !Array.isArray(value.steps) || value.steps.length < 1 || value.steps.length > 8 || !value.quiz || typeof value.quiz.question !== 'string' || typeof value.quiz.answer !== 'string') return false;
     return value.steps.every(s => s && ['title','body','equation'].every(k => typeof s[k] === 'string') && s.diagram && ['none','triangle','flow','cycle'].includes(s.diagram.kind) && Array.isArray(s.diagram.labels) && s.diagram.labels.length <= 4 && s.diagram.labels.every(x => typeof x === 'string' && x.length <= 70) && (s.diagram.kind === 'none' || s.diagram.labels.length >= 2) && (s.diagram.kind !== 'triangle' || s.diagram.labels.length === 3));
   }
   function openLesson(value, origin, remember = true) {
     if (!validLesson(value)) { toast('This lesson could not be read. Please choose another.'); return; }
-    lesson = value; source = origin; stepIndex = 0;
+    lesson = value; source = origin;
+    pages = []; pageIndex = 0; askingFollowup = false;
+    $('followupButton').textContent = 'Ask a question';
     $('lessonTitle').textContent = value.title; $('lessonSummary').textContent = value.summary;
     $('lessonSource').textContent = origin === 'demo' ? 'CURATED DEMO' : 'AI LESSON';
     $('quizQuestion').textContent = value.quiz.question; $('quizAnswer').textContent = value.quiz.answer;
@@ -84,9 +88,9 @@
   }
   async function write(node, text, ticket) {
     const chars = symbols(text); node.textContent = '';
-    for (let i = 0; i < chars.length; i += 2) {
-      if (!(await tick(23, ticket))) return false;
-      node.textContent += chars.slice(i, i + 2).join('');
+    for (let i = 0; i < chars.length; i++) {
+      if (!(await tick(window.ChalkPresentation.writingDelay(chars[i]), ticket))) return false;
+      node.textContent += chars[i];
     }
     return ticket === run;
   }
@@ -105,7 +109,7 @@
       const words = text.split(' '); let line = '', lines = [];
       words.forEach(word => { if ((line + ' ' + word).length > 18 && line) { lines.push(line); line = word; } else line += (line ? ' ' : '') + word; });
       if (line) lines.push(line);
-      lines.slice(0,3).forEach((part,i) => t.append(svgElement('tspan',{x,dy:i === 0 ? (lines.length > 1 ? -4 : 0) : 18}, part)));
+      lines.forEach((part,i) => t.append(svgElement('tspan',{x,dy:i === 0 ? (lines.length > 1 ? -4 : 0) : 18}, part)));
       svg.append(t);
     };
     if (diagram.kind === 'triangle') {
@@ -136,23 +140,69 @@
     }
     for (const label of labels) { if (!(await tick(90,ticket))) return; label.style.opacity = '1'; }
   }
+  function paintPage(page, complete) {
+    $('boardHeading').textContent = complete ? page.title : '';
+    $('boardBody').textContent = complete ? page.body : '';
+    $('boardEquation').textContent = complete ? page.equation : '';
+    $('boardBody').classList.toggle('hidden', !page.body);
+    $('boardEquation').classList.toggle('hidden', !page.equation);
+    $('boardDiagram').classList.toggle('hidden', !page.diagram);
+    $('boardDiagram').replaceChildren();
+    if (complete && page.diagram) mountDiagram(page.diagram);
+  }
+  function mountDiagram(diagram) {
+    const svg = diagramView(diagram); $('boardDiagram').append(svg);
+    // Include every label in the scene bounds rather than clipping longer captions.
+    if (typeof svg.getBBox === 'function') {
+      const b = svg.getBBox();
+      if (b.width && b.height) svg.setAttribute('viewBox',`${b.x - 12} ${b.y - 12} ${b.width + 24} ${b.height + 24}`);
+    }
+    return svg;
+  }
+  function rebuildPages() {
+    if (screen !== 'lesson' || !lesson) return;
+    const anchor = pages[pageIndex], board = $('boardContent'), wasPaused = paused, wasFinished = finished;
+    const fits = board.clientHeight > 0 ? page => {
+      paintPage(page,true);
+      return board.scrollHeight <= board.clientHeight && board.scrollWidth <= board.clientWidth;
+    } : undefined;
+    pages = window.ChalkPresentation.paginate(lesson,fits);
+    pageIndex = window.ChalkPresentation.restore(pages,anchor);
+    renderStep();
+    if (anchor && wasFinished) { ++run; paintPage(pages[pageIndex],true); readyPage(); }
+    else if (anchor && wasPaused) actions.pause();
+  }
+  function readyPage() {
+    finished = true; paused = false;
+    $('pen').classList.add('hidden'); $('pauseButton').disabled = true;
+    $('writingState').textContent = '✓ Read at your pace. Continue when you are ready.';
+    $('pauseButton').textContent = 'Your pace';
+    $('nextButton').disabled = pageIndex === pages.length - 1;
+    $('nextButton').textContent = pageIndex === pages.length - 1 ? 'Lesson complete' : pages[pageIndex].kind === 'quiz' && pages[pageIndex + 1].kind === 'answer' ? 'Reveal explanation →' : 'Next page →';
+  }
   async function renderStep() {
-    stopSpeech(); const ticket = ++run; paused = false; finished = false; const step = lesson.steps[stepIndex];
-    $('quiz').classList.add('hidden'); $('pen').classList.remove('hidden');
-    $('stepLabel').textContent = `STEP ${String(stepIndex + 1).padStart(2,'0')} / ${String(lesson.steps.length).padStart(2,'0')}`;
+    stopSpeech(); const ticket = ++run, page = pages[pageIndex];
+    if (!page) return;
+    paused = false; finished = false;
+    $('pen').classList.remove('hidden'); $('pauseButton').disabled = false;
+    $('previousButton').disabled = pageIndex === 0;
+    $('nextButton').disabled = false; $('nextButton').textContent = 'Show whole page';
+    $('stepLabel').textContent = `PAGE ${pageIndex + 1} / ${pages.length}`;
     $('stepDots').replaceChildren();
-    lesson.steps.forEach((_,i) => { const dot = document.createElement('button'); dot.setAttribute('aria-label', `Go to step ${i + 1}`); dot.classList.toggle('current', i === stepIndex); dot.addEventListener('click',() => { stepIndex = i; renderStep(); }); $('stepDots').append(dot); });
-    $('boardHeading').textContent = ''; $('boardBody').textContent = ''; $('boardEquation').textContent = ''; $('boardDiagram').replaceChildren();
+    lesson.steps.forEach((_,i) => {
+      const dot = document.createElement('button'); dot.setAttribute('aria-label', `Go to step ${i + 1}`);
+      dot.classList.toggle('current',i === page.stepIndex);
+      dot.addEventListener('click',() => { pageIndex = pages.findIndex(p => p.stepIndex === i && p.kind === 'body'); renderStep(); });
+      $('stepDots').append(dot);
+    });
+    paintPage(page,false);
     $('boardContent').dir = /^(ar|he|fa|ur)(-|$)/.test(lesson.language) ? 'rtl' : 'auto';
-    $('pauseButton').textContent = 'Ⅱ Pause writing'; $('writingState').textContent = '✎ Tutor is writing';
-    $('nextButton').textContent = stepIndex === lesson.steps.length - 1 ? 'Try a question →' : 'Next step →';
-    if (!(await write($('boardHeading'), step.title,ticket))) return;
-    if (!(await write($('boardBody'), step.body,ticket))) return;
-    if (!(await write($('boardEquation'), step.equation,ticket))) return;
-    const svg = diagramView(step.diagram);
-    if (svg) { $('boardDiagram').append(svg); await draw(svg,ticket); }
-    if (ticket !== run) return;
-    finished = true; $('pen').classList.add('hidden'); $('writingState').textContent = '✓ Take your time'; $('pauseButton').textContent = '✓ Step complete';
+    $('pauseButton').textContent = 'Ⅱ Pause writing'; $('writingState').textContent = '✎ Slowly, one idea at a time';
+    if (!(await write($('boardHeading'),page.title,ticket))) return;
+    if (!(await write($('boardBody'),page.body,ticket))) return;
+    if (!(await write($('boardEquation'),page.equation,ticket))) return;
+    if (page.diagram) await draw(mountDiagram(page.diagram),ticket);
+    if (ticket === run) readyPage();
   }
   function renderHistory() {
     $('historyList').replaceChildren();
@@ -204,10 +254,12 @@
     home:() => show('home'), library:() => show('library'), settings:() => { show('settings'); native('config'); },
     replay:() => renderStep(),
     pause:() => { if (finished) return; paused = !paused; $('pauseButton').textContent = paused ? '▶ Resume writing' : 'Ⅱ Pause writing'; $('writingState').textContent = paused ? 'Ⅱ Your board is paused' : '✎ Tutor is writing'; $('pen').classList.toggle('hidden',paused); },
-    speed:() => { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; $('speedButton').textContent = speed + '×'; },
-    next:() => { if (stepIndex < lesson.steps.length-1) { stepIndex++; renderStep(); } else { ++run; finished = true; $('pen').classList.add('hidden'); const s = lesson.steps[stepIndex]; $('boardHeading').textContent=s.title; $('boardBody').textContent=s.body; $('boardEquation').textContent=s.equation; $('boardDiagram').replaceChildren(); const svg=diagramView(s.diagram); if(svg) $('boardDiagram').append(svg); $('writingState').textContent='✓ Take your time'; $('pauseButton').textContent='✓ Step complete'; $('quiz').classList.remove('hidden'); $('quiz').scrollIntoView({behavior:'smooth',block:'center'}); } },
+    speed:() => { speed = speed === 1 ? 1.5 : speed === 1.5 ? .5 : 1; $('speedButton').textContent = speed + '×'; },
+    next:() => { if (!finished) { ++run; paintPage(pages[pageIndex],true); readyPage(); } else if (pageIndex < pages.length - 1) { pageIndex++; renderStep(); } },
+    previous:() => { if (pageIndex > 0) { pageIndex--; renderStep(); } },
+    followup:() => { askingFollowup = !askingFollowup; if (!paused && !finished) actions.pause(); $('followupButton').textContent = askingFollowup ? 'More board space' : 'Ask a question'; $('composerArea').classList.toggle('hidden',!askingFollowup); syncComposer(); },
     answer:() => { $('quizAnswer').classList.toggle('hidden'); },
-    read:() => { if (!lesson) return; if (speaking) stopSpeech(); else { const s = lesson.steps[stepIndex]; native('speak',{text:`${s.title}. ${s.body} ${s.equation}`.slice(0,3900),language:lesson.language}); } },
+    read:() => { if (!lesson) return; if (speaking) stopSpeech(); else { const p = pages[pageIndex]; native('speak',{text:`${p.title}. ${p.body} ${p.equation} ${p.diagram ? p.diagram.labels.join('. ') : ''}`.slice(0,3900),language:lesson.language}); } },
     voice:() => native('listen',{language}), connect:() => native('settings'),
     demoMode:() => { mode = 'demo'; updateConfig(); },
     liveMode:() => { if (!config.hasKey) { toast('Connect an OpenAI key below to enable Live AI.'); return; } mode = 'live'; updateConfig(); },
@@ -224,5 +276,7 @@
   if (!$('language').value) { language = 'auto'; $('language').value = 'auto'; }
   $('language').addEventListener('change',() => { language = $('language').value; save('chalk.language',language); syncComposer(); toast('Language saved for your next lesson.'); });
   window.ChalkApp = {receive, navigate:target => { if (['home','library','settings'].includes(target)) actions[target](); }, submitNative:text => { $('question').value = String(text).slice(0,1200); submit(); syncComposer(); }, back:() => { if (request) { toast('Your tutor is preparing a lesson. Please wait.'); return; } if (screen !== 'home') show('home'); else native('exit'); }};
+  if (window.addEventListener) window.addEventListener('resize',() => { clearTimeout(resizeTimer); resizeTimer = setTimeout(rebuildPages,150); });
+  if (document.fonts) document.fonts.ready.then(rebuildPages);
   updateConfig(); native('config');
 })();
