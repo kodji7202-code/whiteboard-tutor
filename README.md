@@ -4,7 +4,7 @@ A small, installable learning prototype: ask a question, watch a tutor write a s
 
 ## Try the APK
 
-1. Download the attached `chalk-0.1.0-debug.apk` to an Android phone running **Android 8.0 or newer**.
+1. Download [chalk-78dfd4a-debug.apk](https://github.com/kodji7202-code/whiteboard-tutor/releases/download/v0.1.0-prototype/chalk-78dfd4a-debug.apk) to an Android phone running **Android 8.0 or newer**. The public release download needs no login.
 2. Open it. If Android asks, allow installation from your browser or file manager, then install. This is a debug-signed prototype, not a Play Store release.
 3. Start with **Make math click**, **Follow your nature**, or **A world of little wonders**. No account, API key, or network is needed for these curated demos.
 4. Use Pause, Replay, writing speed, step dots, and Next. The last step offers a check-your-understanding question.
