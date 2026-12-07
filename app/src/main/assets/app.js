@@ -61,7 +61,8 @@
     $('quizQuestion').textContent = value.quiz.question; $('quizAnswer').textContent = value.quiz.answer;
     $('quizAnswer').classList.add('hidden'); $('quiz').classList.add('hidden');
     if (remember) {
-      history = [{lesson:value, source:origin, date:new Date().toISOString()}, ...history.filter(item => item.lesson.title !== value.title)].slice(0,10);
+      const content = JSON.stringify(value);
+      history = [{lesson:value, source:origin, date:new Date().toISOString()}, ...history.filter(item => item.source !== origin || JSON.stringify(item.lesson) !== content)].slice(0,10);
       save('chalk.history', history);
     }
     show('lesson');

@@ -1,0 +1,71 @@
+const assert = require('node:assert/strict');
+const {test} = require('node:test');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const lessons = require('../app/src/main/assets/lessons.js');
+const source = fs.readFileSync(path.join(__dirname, '../app/src/main/assets/app.js'), 'utf8');
+
+// Exercise classroom events and persisted data without making a network request.
+// Animation timers are held; these tests assert navigation/data, not rendering.
+function classroom() {
+  class Element {
+    constructor(id) {
+      this.id = id; this.value = ''; this.textContent = ''; this.children = []; this.style = {};
+      const classes = new Set();
+      this.classList = {
+        add: name => classes.add(name), remove: name => classes.delete(name),
+        toggle: (name, on = !classes.has(name)) => on ? classes.add(name) : classes.delete(name)
+      };
+    }
+    append(...children) { this.children.push(...children); }
+    replaceChildren(...children) { this.children = children; }
+    addEventListener() {}
+    setAttribute() {}
+    blur() {}
+  }
+  const elements = new Map(), storage = new Map(), events = new Map(), sent = [];
+  const element = id => {
+    if (!elements.has(id)) elements.set(id, new Element(id));
+    return elements.get(id);
+  };
+  const document = {
+    body: new Element('body'), getElementById: element,
+    createElement: () => new Element(), createTextNode: text => ({textContent:text}),
+    querySelectorAll: () => ['home', 'lesson', 'library', 'settings'].map(element),
+    addEventListener: (name, handler) => events.set(name, handler)
+  };
+  const window = {ChalkLessons:lessons, ChalkNative:{send:json => sent.push(JSON.parse(json))}, confirm:() => true};
+  vm.runInNewContext(source, {
+    document, window, localStorage:{getItem:key => storage.get(key) ?? null, setItem:(key, value) => storage.set(key, value)},
+    navigator:{language:'en-US'}, setTimeout:() => 0, clearTimeout:() => {}
+  });
+  const app = window.ChalkApp;
+  const click = action => events.get('click')({target:{closest:() => ({dataset:{action}})}});
+  const start = question => {
+    app.receive({type:'config', data:{hasKey:true}});
+    click('liveMode'); app.submitNative(question);
+    return sent.findLast(message => message.action === 'ask');
+  };
+  const complete = (request, lesson) => app.receive({type:'lesson', data:{id:request.id, lesson}});
+  return {app, element, sent, start, complete, history:() => JSON.parse(storage.get('chalk.history') || '[]')};
+}
+
+test('distinct AI lessons with the same title both remain in history', () => {
+  const page = classroom();
+  const first = structuredClone(lessons.en.pythagoras);
+  const second = structuredClone(first);
+  second.summary = 'A different explanation with the same title';
+  second.steps[0].body = 'A distinct first step';
+  page.complete(page.start('First explanation'), first);
+  page.complete(page.start('A different explanation'), second);
+  assert.equal(page.history().length, 2);
+  assert.deepEqual(page.history().map(item => item.lesson.summary), [second.summary, first.summary]);
+});
+
+test('reopening an identical lesson does not duplicate its saved entry', () => {
+  const page = classroom();
+  page.complete(page.start('First explanation'), lessons.en.pythagoras);
+  page.complete(page.start('Repeat explanation'), structuredClone(lessons.en.pythagoras));
+  assert.equal(page.history().length, 1);
+});

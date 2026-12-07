@@ -28,14 +28,14 @@ On Windows, `scripts/setup.ps1` downloads the JDK/SDK if missing, installs build
 
 ```powershell
 .\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug --console=plain
-node --test tests/lessons.test.cjs
+node --test
 ```
 
 On macOS/Linux with a configured JDK/SDK:
 
 ```sh
 ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug --console=plain
-node --test tests/lessons.test.cjs
+node --test
 ```
 
 APK: `app/build/outputs/apk/debug/app-debug.apk`. Install on a running emulator with `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
