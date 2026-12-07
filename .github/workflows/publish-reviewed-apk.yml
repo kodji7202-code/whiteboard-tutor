@@ -1,0 +1,56 @@
+name: Publish reviewed APK
+
+on:
+  push:
+    branches: [devin/1796618200-publish-review-apk]
+    paths:
+      - .github/workflows/publish-reviewed-apk.yml
+      - distribution/chalk-64d3de8-debug.apk
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the exact emulator-tested APK
+        run: |
+          echo '109e70e44695887cce375a4d0637866d99dd6c2ff6fc58a3aa3626bc56d87f81  distribution/chalk-64d3de8-debug.apk' | sha256sum --check --strict
+      - name: Publish the reviewed-main prototype
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
+          ## Chalk Android prototype — reviewed main
+
+          Install chalk-64d3de8-debug.apk on Android 8.0 or later. Free demo needs no API key.
+          This APK is built from merged main, including the history, pending-request Back, and Romanian/English demo-routing review fixes.
+
+          Source: [64d3de8](https://github.com/kodji7202-code/whiteboard-tutor/commit/64d3de8f512e04dd51e63adad8f0ffd8d3025809)
+          SHA-256: 109e70e44695887cce375a4d0637866d99dd6c2ff6fc58a3aa3626bc56d87f81
+          APK signature verified; the prototype debug signing certificate matches the previous release.
+
+          Quick demo-only regression passed on an Android 14 KVM emulator: native composer/navigation and keyboard transitions, Romanian/weather question routing, draft handling, whiteboard/quiz, history dedupe/reopen, and Back/exit/relaunch.
+          [Merged-main regression recording](https://app.devin.ai/sessions/994327c82ce04f7fa954da18241651c6?testRecording=75a50528-b8ba-4180-9229-d495180b11f5)
+
+          The merged source passed 13 JVM tests, 13 Node tests, Android build/lint, and CI.
+          The previous 78dfd4a build passed Live AI checks in English, Romanian, and a four-node Carbon Cycle diagram; this quick retest made no API calls.
+          [Prior Live AI recording](https://app.devin.ai/sessions/994327c82ce04f7fa954da18241651c6?testRecording=15926c47-4875-47a5-8c1e-de677ebb19b3)
+          Pending-request Back and distinct same-title AI history have Node regression coverage, not Android UI/network retesting. Audible text-to-speech and successful speech transcription remain unverified.
+          A minor keyboard-closing settle gap remains while controls stay visible; emulator slow-frame logs persist, with no crashes or ANRs in this regression.
+          No API key is bundled. This private-use prototype lets you enter your own key on the device.
+          The Android app version remains 0.1.0 (version code 1); this GitHub prerelease identifies the reviewed source build.
+          NOTES
+          gh release create v0.1.1-prototype \
+            distribution/chalk-64d3de8-debug.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --target 64d3de8f512e04dd51e63adad8f0ffd8d3025809 \
+            --title 'Chalk Android prototype — reviewed main' \
+            --prerelease \
+            --notes-file "$RUNNER_TEMP/release-notes.md"
