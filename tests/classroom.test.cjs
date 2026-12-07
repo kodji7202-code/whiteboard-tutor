@@ -93,7 +93,7 @@ test('Back can exit after a pending request fails', () => {
 });
 
 test('Romanian water words and English water topics select the curated water lesson', () => {
-  for (const question of ['apă', 'APĂ?', 'apa', 'Ciclul apei', 'water cycle', 'rain', 'clouds']) {
+  for (const question of ['apă', 'APĂ?', 'apa', 'Ciclul apei', 'water cycle', 'rain', 'clouds', 'Why is it raining?', 'What is rainfall?', 'Why is it cloudy?', 'rainy']) {
     const page = classroom();
     page.app.submitNative(question);
     assert.equal(page.element('lessonTitle').textContent, lessons.en.water.title, question);

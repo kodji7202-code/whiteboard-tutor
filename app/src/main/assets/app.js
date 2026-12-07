@@ -173,7 +173,7 @@
       const normalized = question.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
       if (/pitag|pythag|triang|triungh|3.?4.?5/.test(normalized)) demo('pythagoras');
       else if (/photo|foto|plant|leaf|frunz/.test(normalized)) demo('photosynthesis');
-      else if (/\b(?:water|circuitul apei|ciclul apei|apa|clouds?|ploaie|rain)\b/.test(normalized)) demo('water');
+      else if (/\b(?:water|circuitul apei|ciclul apei|apa|cloud(?:s|y)?|ploaie|rain(?:s|ing|fall|y)?)\b/.test(normalized)) demo('water');
       else { toast('Demo mode has three curated topics. Choose one, or connect your key in Settings for any question.'); return; }
       clearQuestion(); $('question').blur(); return;
     }
