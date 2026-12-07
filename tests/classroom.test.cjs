@@ -109,6 +109,50 @@ test('a page needing more space can be skipped without exposing clipped content'
   assert.match(page.element('stepLabel').textContent,/PAGE 2 /);
   assert.equal(page.element('boardBody').textContent,'');
 });
+test('opening question input preserves already written text and leaves the writer paused', () => {
+  const page = classroom();
+  page.complete(page.start('Explain triangles'),lessons.en.pythagoras);
+  page.element('boardHeading').textContent = lessons.en.pythagoras.title;
+  const prefix = lessons.en.pythagoras.summary.slice(0,24);
+  page.element('boardBody').textContent = prefix;
+  page.click('followup');
+  assert.equal(page.element('boardBody').textContent,prefix);
+  assert.equal(page.element('boardHeading').textContent,lessons.en.pythagoras.title);
+  assert.match(page.element('pauseButton').textContent,/Resume/);
+});
+test('refitting the current page does not stop active narration', () => {
+  const page = classroom();
+  page.complete(page.start('Explain triangles'),lessons.en.pythagoras);
+  page.app.receive({type:'speaking',data:true});
+  const before = page.sent.filter(message => message.action === 'stopSpeech').length;
+  page.click('followup');
+  assert.equal(page.sent.filter(message => message.action === 'stopSpeech').length,before);
+  assert.equal(page.element('readButton').textContent,'Stop reading');
+  page.click('read');
+  assert.equal(page.sent.filter(message => message.action === 'stopSpeech').length,before + 1);
+  assert.equal(page.element('readButton').textContent,'Read aloud');
+});
+test('making room after a blocked page restores its paused text, not the recovery overlay', () => {
+  const page = classroom(), lesson = structuredClone(lessons.en.pythagoras);
+  lesson.steps.forEach(step => { step.diagram = {kind:'none',labels:[]}; });
+  page.complete(page.start('Explain triangles'),lesson);
+  page.element('boardHeading').textContent = lesson.title;
+  const prefix = lesson.summary.slice(0,24);
+  page.element('boardBody').textContent = prefix;
+  const board = page.element('boardContent'); let height = 1;
+  Object.defineProperties(board,{
+    clientHeight:{get:() => height},clientWidth:{value:300},scrollWidth:{value:300},
+    scrollHeight:{get:() => !page.element('boardSpaceNotice').classList.contains('hidden') ? height + 1 :
+      Math.max(height,page.element('boardHeading').textContent.length + page.element('boardBody').textContent.length + page.element('boardEquation').textContent.length)}
+  });
+  page.click('followup');
+  assert.equal(page.element('boardSpaceNotice').classList.contains('hidden'),false);
+  height = 200;
+  page.click('followup');
+  assert.equal(page.element('boardSpaceNotice').classList.contains('hidden'),true);
+  assert.equal(page.element('boardBody').textContent,prefix);
+  assert.match(page.element('pauseButton').textContent,/Resume/);
+});
 test('distinct AI lessons with the same title both remain in history', () => {
   const page = classroom();
   const first = structuredClone(lessons.en.pythagoras);

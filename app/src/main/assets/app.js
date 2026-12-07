@@ -16,7 +16,7 @@
   if (!Array.isArray(history)) history = [];
   history = history.filter(item => item && item.lesson && Array.isArray(item.lesson.steps)).slice(0, 10);
   let run = 0, paused = false, finished = false, speed = 1, request = null, timer;
-  let pages = [], pageIndex = 0, askingFollowup = false, resizeTimer;
+  let pages = [], pageIndex = 0, askingFollowup = false, resizeTimer, reflowSnapshot = null;
   const symbols = Array.from;
   function toast(message) { $('toast').textContent = message; $('toast').classList.remove('hidden'); clearTimeout(timer); timer = setTimeout(() => $('toast').classList.add('hidden'), 6500); }
   function show(target) {
@@ -58,7 +58,7 @@
   function openLesson(value, origin, remember = true) {
     if (!validLesson(value)) { toast('This lesson could not be read. Please choose another.'); return; }
     lesson = value; source = origin;
-    pages = []; pageIndex = 0; askingFollowup = false;
+    pages = []; pageIndex = 0; askingFollowup = false; reflowSnapshot = null;
     $('followupButton').textContent = 'Ask a question';
     $('lessonTitle').textContent = value.title; $('lessonSummary').textContent = value.summary;
     $('lessonSource').textContent = origin === 'demo' ? 'CURATED DEMO' : 'AI LESSON';
@@ -76,7 +76,11 @@
     if (!['auto','en','ro'].includes(language)) toast('This curated demo is in English. Live AI can use your selected language.');
     openLesson(window.ChalkLessons[lang][id], 'demo');
   }
-  function stopSpeech() { if (speaking) native('stopSpeech'); speaking = false; $('readButton').textContent = '◖)) Read this step aloud'; }
+  function updateSpeechButton() {
+    $('readButton').textContent = speaking ? 'Stop reading' : 'Read aloud';
+    $('readButton').disabled = Boolean(pages[pageIndex]?.blocked) && !speaking;
+  }
+  function stopSpeech() { if (speaking) native('stopSpeech'); speaking = false; updateSpeechButton(); }
   async function tick(ms, ticket) {
     let elapsed = 0;
     while (elapsed < ms || paused) {
@@ -86,9 +90,10 @@
     }
     return ticket === run;
   }
-  async function write(node, text, ticket) {
-    const chars = symbols(text); node.textContent = '';
-    for (let i = 0; i < chars.length; i++) {
+  async function write(node, text, ticket, start = 0) {
+    if (ticket !== run) return false;
+    const chars = symbols(text); node.textContent = chars.slice(0,start).join('');
+    for (let i = start; i < chars.length; i++) {
       if (!(await tick(window.ChalkPresentation.writingDelay(chars[i]), ticket))) return false;
       node.textContent += chars[i];
     }
@@ -129,16 +134,18 @@
     }
     return svg;
   }
-  async function draw(svg, ticket) {
+  async function draw(svg, ticket, resume = false) {
+    if (ticket !== run) return;
     const paths = [...svg.querySelectorAll('path,rect')]; const labels = [...svg.querySelectorAll('text')];
-    paths.forEach(path => { const size = path.getTotalLength(); path.style.strokeDasharray = size; path.style.strokeDashoffset = size; });
-    labels.forEach(label => { label.style.opacity = '0'; });
+    paths.forEach(path => { if (!resume || !path.style.strokeDasharray) { const size = path.getTotalLength(); path.style.strokeDasharray = size; path.style.strokeDashoffset = size; } });
+    labels.forEach(label => { if (!resume || !label.style.opacity) label.style.opacity = '0'; });
     for (const path of paths) {
       const length = path.getTotalLength();
-      for (let part = 0; part <= 1; part += .12) { if (!(await tick(20,ticket))) return; path.style.strokeDashoffset = length * (1-part); }
+      const start = 1 - parseFloat(path.style.strokeDashoffset) / (length || 1);
+      for (let part = start; part < 1; part += .12) { if (!(await tick(20,ticket))) return; path.style.strokeDashoffset = length * (1-part); }
       path.style.strokeDashoffset = '0';
     }
-    for (const label of labels) { if (!(await tick(90,ticket))) return; label.style.opacity = '1'; }
+    for (const label of labels) { if (label.style.opacity === '1') continue; if (!(await tick(90,ticket))) return; label.style.opacity = '1'; }
   }
   function paintPage(page, complete) {
     $('boardHeading').textContent = complete ? page.title : '';
@@ -150,8 +157,8 @@
     $('boardDiagram').replaceChildren();
     if (complete && page.diagram) mountDiagram(page.diagram);
   }
-  function mountDiagram(diagram) {
-    const svg = diagramView(diagram); $('boardDiagram').append(svg);
+  function mountDiagram(diagram, existing) {
+    const svg = existing || diagramView(diagram); $('boardDiagram').append(svg);
     // Include every label in the scene bounds rather than clipping longer captions.
     if (typeof svg.getBBox === 'function') {
       const b = svg.getBBox();
@@ -161,7 +168,12 @@
   }
   function rebuildPages() {
     if (screen !== 'lesson' || !lesson) return;
-    const anchor = pages[pageIndex], board = $('boardContent'), wasPaused = paused, wasFinished = finished;
+    const anchor = pages[pageIndex], board = $('boardContent');
+    let snapshot = anchor && !anchor.blocked ? {page:anchor,paused,finished,
+      heading:$('boardHeading').textContent,body:$('boardBody').textContent,equation:$('boardEquation').textContent,
+      diagram:$('boardDiagram').children[0]} : reflowSnapshot;
+    if (snapshot) reflowSnapshot = snapshot;
+    $('boardSpaceNotice').classList.add('hidden');
     const fits = board.clientHeight > 0 ? page => {
       paintPage(page,true);
       if (board.scrollHeight > board.clientHeight || board.scrollWidth > board.clientWidth) return false;
@@ -175,9 +187,17 @@
     } : undefined;
     pages = window.ChalkPresentation.paginate(lesson,fits);
     pageIndex = window.ChalkPresentation.restore(pages,anchor);
-    renderStep();
-    if (anchor && !anchor.blocked && wasFinished && !pages[pageIndex].blocked) { ++run; paintPage(pages[pageIndex],true); readyPage(); }
-    else if (anchor && !anchor.blocked && wasPaused && !pages[pageIndex].blocked) actions.pause();
+    const page = pages[pageIndex];
+    if (snapshot && snapshot.page.key !== page.key) snapshot = null;
+    const count = (text,end) => Math.max(0,Math.min(symbols(text).length,end - page.start));
+    const progress = snapshot ? {
+      heading:Math.min(symbols(page.title).length,symbols(snapshot.heading).length),
+      body:count(page.body,snapshot.page.start + symbols(snapshot.body).length),
+      equation:count(page.equation,snapshot.page.start + symbols(snapshot.equation).length)
+    } : {};
+    const complete = Boolean(snapshot?.finished && page.end <= snapshot.page.end);
+    renderStep({reflow:true,keepSpeech:Boolean(anchor && speaking),progress,complete,
+      paused:Boolean(snapshot?.paused || (snapshot?.finished && !complete)),diagram:snapshot?.diagram});
   }
   function readyPage() {
     finished = true; paused = false;
@@ -187,11 +207,13 @@
     $('nextButton').disabled = pageIndex === pages.length - 1;
     $('nextButton').textContent = pageIndex === pages.length - 1 ? 'Lesson complete' : pages[pageIndex].kind === 'quiz' && pages[pageIndex + 1].kind === 'answer' ? 'Reveal explanation →' : 'Next page →';
   }
-  async function renderStep() {
-    stopSpeech(); const ticket = ++run, page = pages[pageIndex];
+  async function renderStep(options = {}) {
+    if (!options.reflow) reflowSnapshot = null;
+    if (!options.keepSpeech) stopSpeech();
+    const ticket = ++run, page = pages[pageIndex];
     if (!page) return;
-    paused = false; finished = false;
-    $('pen').classList.remove('hidden'); $('pauseButton').disabled = false;
+    paused = Boolean(options.paused); finished = false;
+    $('pen').classList.toggle('hidden',paused); $('pauseButton').disabled = false;
     $('previousButton').disabled = pageIndex === 0;
     $('nextButton').disabled = false; $('nextButton').textContent = 'Show whole page';
     $('stepLabel').textContent = `PAGE ${pageIndex + 1} / ${pages.length}`;
@@ -205,7 +227,7 @@
     paintPage(page,false);
     $('boardSpaceNotice').classList.toggle('hidden',!page.blocked);
     $('closeQuestionButton').classList.toggle('hidden',!askingFollowup);
-    $('readButton').disabled = Boolean(page.blocked);
+    updateSpeechButton();
     if (page.blocked) {
       $('pen').classList.add('hidden'); $('pauseButton').disabled = true; $('nextButton').disabled = pageIndex === pages.length - 1;
       $('nextButton').textContent = 'Skip this page →'; $('pauseButton').textContent = '';
@@ -213,11 +235,19 @@
       return;
     }
     $('boardContent').dir = /^(ar|he|fa|ur)(-|$)/.test(lesson.language) ? 'rtl' : 'auto';
-    $('pauseButton').textContent = 'Ⅱ Pause writing'; $('writingState').textContent = '✎ Slowly, one idea at a time';
-    if (!(await write($('boardHeading'),page.title,ticket))) return;
-    if (!(await write($('boardBody'),page.body,ticket))) return;
-    if (!(await write($('boardEquation'),page.equation,ticket))) return;
-    if (page.diagram) await draw(mountDiagram(page.diagram),ticket);
+    if (options.complete) { paintPage(page,true); readyPage(); return; }
+    const progress = options.progress || {};
+    $('boardHeading').textContent = symbols(page.title).slice(0,progress.heading || 0).join('');
+    $('boardBody').textContent = symbols(page.body).slice(0,progress.body || 0).join('');
+    $('boardEquation').textContent = symbols(page.equation).slice(0,progress.equation || 0).join('');
+    if (page.diagram && options.diagram) mountDiagram(page.diagram,options.diagram);
+    $('pauseButton').textContent = paused ? '▶ Resume writing' : 'Ⅱ Pause writing';
+    $('writingState').textContent = paused ? 'Ⅱ Your board is paused' : '✎ Slowly, one idea at a time';
+    if (!(await write($('boardHeading'),page.title,ticket,progress.heading || 0))) return;
+    if (!(await write($('boardBody'),page.body,ticket,progress.body || 0))) return;
+    if (!(await write($('boardEquation'),page.equation,ticket,progress.equation || 0))) return;
+    if (ticket !== run) return;
+    if (page.diagram) await draw(mountDiagram(page.diagram,options.diagram),ticket,Boolean(options.diagram));
     if (ticket === run) readyPage();
   }
   function renderHistory() {
@@ -260,7 +290,7 @@
         if (event.data.id !== request) return;
         request = null; $('loading').classList.add('hidden'); $('sendButton').disabled = false; toast(event.data.message); break;
       case 'transcript': $('question').value = symbols(String(event.data)).slice(0,1200).join(''); if(config.nativeComposer) native('setQuestion',{text:$('question').value}); toast('Question captured. Review it, then tap ↑ to send.'); break;
-      case 'speaking': speaking = Boolean(event.data); $('readButton').textContent = speaking ? '■ Stop reading' : '◖)) Read this step aloud'; break;
+      case 'speaking': speaking = Boolean(event.data); updateSpeechButton(); break;
       case 'error': case 'notice': toast(String(event.data)); break;
       default: break;
     }

@@ -46,7 +46,7 @@ body { height: 100%; overflow: hidden; display: flex; flex-direction: column; }
 .pause-control { font-size: 12px; }
 .next-control { font-size: 12px; min-height: 42px; padding: 9px 12px; }
 .lesson-tools { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.lesson-tools .text-button { font-size: 12px; min-height: 34px; }
+.lesson-tools .text-button { font-size: 12px; min-height: 34px; white-space: nowrap; }
 .step-dots { flex-wrap: wrap; justify-content: center; }
 @media (max-height: 440px) {
   .teaching .topbar, .teaching .lesson-title, .teaching .lesson-meta { display: none; }
